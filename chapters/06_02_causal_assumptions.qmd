@@ -1,0 +1,78 @@
+---
+title: "Assumptions of causal effect estimation"
+subtitle: "From a causal question to a data-supported comparison"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+execute:
+  warning: false
+  message: false
+---
+
+## Goals
+
+In this chapter, we follow our brief introduction of g-computation with an introduction of the three assumptions that are required to interpret predictions as causal effects. These assumptions are:
+
+1. **Exchangeability:** Have we accounted for the important common causes of exposure and outcome?
+2. **Consistency:** Does the exposure intervention mean one clear thing?
+3. **Positivity:** Do comparable observations statistically support the exposure comparison?
+
+Without you really knowing it, you have already spent substantial time on the first two assumptions/questions. That is, you have been developing DAGs to reason about confounding and adjustment and you have then started thinking about how to formalize your estimand (ATEs and CATEs). Below, we go into a bit more detail about each of these causal assumptions. The tutorial that follows will then focus on checking support in the data (i.e. satisfying the positivity assumption of causal estimation).
+
+## Three assumptions, three fundamental questions
+
+| Assumption | Plain-language question | How our earlier work contributes |
+|---|---|---|
+| **Exchangeability** | After adjustment (adding justifiable confounders), are the exposure groups comparable with respect to causes of the outcome? | We built DAGs, identified confounding "backdoor paths", and chose adjustment sets for simple models. |
+| **Consistency** | Does “set exposure to \(x\)” describe a clear intervention (i.e. prediction scenario), and does the observed exposures match it? | Is the exposure level realistic? And does that level describe a sufficiently clear intervention, such that different ways of producing it would have the same effect? |
+| **Positivity** | Are both exposure levels represented for the covariate profiles in our target population? That is, are we adequately conducting an *observational experiment* as we conduct a traditional experiment? | We begin checking this with plots and simple tables. |
+
+Fortunately (or not!), these three assumptions are not tested using three statistical tests. A DAG helps make *exchangeability* more plausible; however, even the best DAG cannot prove that every important common cause was measured. As researchers, we simply do the best we can and report transparently on our approach. *Consistency* requires a clear scientific description of the intervention. Lastly, *positivity* can be investigated with the data, but even a plot or table sometimes has difficult establishing that every population probability (i.e. there is data to support a comparison) is positive. Again, we do the best we can.
+
+Let us explore these causal assumptions a bit more deeply.
+
+## Exchangeability: have we accounted for confounding?
+
+You will recognize this core question from most of the work you have done this term. Let us consider an example. Suppose vegetation density \(C\) affects both predator activity \(X\) and nestling mass \(Y\), and our central question is about the effect of predator activity \(X\) on nestling mass \(Y\). Here is our DAG:
+
+```{mermaid}
+flowchart LR
+  C["Vegetation density (C)"] --> X["Predator activity (X)"]
+  C --> Y["Nestling mass (Y)"]
+  X --> Y
+```
+
+For estimating the effect of predator activity \(X\) on nestling mass \(Y\), the DAG says to adjust for \(C\) to block the backdoor path from \(X\) to \(Y\). **Exchangeability** means that, after adjustment for \(C\), no important causes remain that make the exposure groups differ in their potential outcomes. This is just a fancy way of asking, "have we accounted for confounders?" Or, if you want a more formal way to ask this question:
+
+> *Among sites with the same vegetation density \(C\), are sites with different predator activity \(X\) comparable in their potential nestling mass \(Y\) under the same level of predator activity (or is there some other way they differ)?*
+
+Your DAG work has been exhaustively aimed at answering this question. The answer depends on your expert knowledge, study design, measurement, and evidence. 
+
+## Consistency: is the intervention clear?
+
+The assumption of *consistency* connects the intervention we describe to the outcomes we observe. If a site actually receives exposure level \(x\), its observed outcome should correspond to the outcome we mean by “that site under exposure \(x\).” Yes, this seems obvious (if not a bit strange), but it is critical to step back, look at the interventions that you are envisioning for your causal estimation, and re-ask:
+
+> *What would it mean, in this study, to set predator activity to "low"?* 
+
+A chosen intervention level can be realistic but still leave the meaning of the intervention unclear. For example, 50% vegetation density could be measured as cover, which could result from planting shrubs, natural regrowth, or fire exclusion. If those different types of cover also change other features of the sytem that affect nestling mass, the intervention of “set vegetation cover to 50%” may combine different types of interventions. 
+
+Consistency is a scientific assumption about what the exposure means; a regression cannot test it.This is why defining the exposure and intervention levels (and eventual contrast) matters.  This is also why we have spend so much time working through the meaning of difference variables in your DAGs. 
+
+## Positivity: is the comparison supported?
+
+Even with a well-justified DAG and a clear intervention, the data must contain relevant comparisons. If nearly all sites with low vegetation density have high predator activity (and vice verse), a model may still be used to predict what happens to nestling mass at both low and high predator densities for every vegetation value. However, some of those predictions may rely on extrapolation and not actual data.
+
+The next tutorial uses visual assessment of plots and `cut()`-based tables to ask where both exposure levels (used for defining an intervention) are well-represented (or well-supported). This can get a bit complicated when there are several confounders in your system; in this case, support must be considered across those confounders' **joint profiles** rather not one variable at a time. 
+
+::: {.callout-note title="Support matters for prediction, too!"}
+Support is useful to examine for **prediction as well as causal inference**. A model may output a prediction for a combination of variables that was rare or absent in the original data, but that prediction relies on extrapolation and may generalize very poorly. In causal analysis, positivity asks a narrower question: do we have support for our chosen exposure levels at the confounder profiles that are actually present in our study population?
+:::
+
+## Summary: Keep these questions beside every causal estimate!
+
+1. **Exchangeability:** Have I used the DAG and study knowledge to address important common causes?
+2. **Consistency:** Is the intervention well-defined, and are there any "versions" of the intervention that mean different things for this question?
+3. **Positivity:** Do the data support the different comparison levels that I want to describe?
+
+Remember that the statistical model simply provides statistical estimates. The three questions above help us decide whether those estimates can answer our specific causal question(s).

@@ -65,6 +65,8 @@ book:
     - part: "Part IV: Estimating Causal Effects"
       chapters:
         - chapters/06_01_intro_gcomputation.qmd
+        - chapters/06_02_causal_assumptions.qmd
+        - chapters/06_03_positivity_support.qmd
 
     - part: "Part V: Inference and Reporting"
       #chapters:

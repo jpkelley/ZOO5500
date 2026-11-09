@@ -2176,5 +2176,181 @@
       "Part IV: Estimating Causal Effects",
       "<span class='chapter-number'>30</span>  <span class='chapter-title'>Introduction to Causal Effects</span>"
     ]
+  },
+  {
+    "objectID": "chapters/06_02_causal_assumptions.html",
+    "href": "chapters/06_02_causal_assumptions.html",
+    "title": "31  Assumptions of causal effect estimation",
+    "section": "",
+    "text": "31.1 Goals\nIn this chapter, we follow our brief introduction of g-computation with an introduction of the three assumptions that are required to interpret predictions as causal effects. These assumptions are:\nWithout you really knowing it, you have already spent substantial time on the first two assumptions/questions. That is, you have been developing DAGs to reason about confounding and adjustment and you have then started thinking about how to formalize your estimand (ATEs and CATEs). Below, we go into a bit more detail about each of these causal assumptions. The tutorial that follows will then focus on checking support in the data (i.e. satisfying the positivity assumption of causal estimation).",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>31</span>  <span class='chapter-title'>Assumptions of causal effect estimation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_02_causal_assumptions.html#goals",
+    "href": "chapters/06_02_causal_assumptions.html#goals",
+    "title": "31  Assumptions of causal effect estimation",
+    "section": "",
+    "text": "Exchangeability: Have we accounted for the important common causes of exposure and outcome?\nConsistency: Does the exposure intervention mean one clear thing?\nPositivity: Do comparable observations statistically support the exposure comparison?",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>31</span>  <span class='chapter-title'>Assumptions of causal effect estimation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_02_causal_assumptions.html#three-assumptions-three-fundamental-questions",
+    "href": "chapters/06_02_causal_assumptions.html#three-assumptions-three-fundamental-questions",
+    "title": "31  Assumptions of causal effect estimation",
+    "section": "31.2 Three assumptions, three fundamental questions",
+    "text": "31.2 Three assumptions, three fundamental questions\n\n\n\n\n\n\n\n\nAssumption\nPlain-language question\nHow our earlier work contributes\n\n\n\n\nExchangeability\nAfter adjustment (adding justifiable confounders), are the exposure groups comparable with respect to causes of the outcome?\nWe built DAGs, identified confounding “backdoor paths”, and chose adjustment sets for simple models.\n\n\nConsistency\nDoes “set exposure to (x)” describe a clear intervention (i.e. prediction scenario), and does the observed exposures match it?\nIs the exposure level realistic? And does that level describe a sufficiently clear intervention, such that different ways of producing it would have the same effect?\n\n\nPositivity\nAre both exposure levels represented for the covariate profiles in our target population? That is, are we adequately conducting an observational experiment as we conduct a traditional experiment?\nWe begin checking this with plots and simple tables.\n\n\n\nFortunately (or not!), these three assumptions are not tested using three statistical tests. A DAG helps make exchangeability more plausible; however, even the best DAG cannot prove that every important common cause was measured. As researchers, we simply do the best we can and report transparently on our approach. Consistency requires a clear scientific description of the intervention. Lastly, positivity can be investigated with the data, but even a plot or table sometimes has difficult establishing that every population probability (i.e. there is data to support a comparison) is positive. Again, we do the best we can.\nLet us explore these causal assumptions a bit more deeply.",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>31</span>  <span class='chapter-title'>Assumptions of causal effect estimation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_02_causal_assumptions.html#exchangeability-have-we-accounted-for-confounding",
+    "href": "chapters/06_02_causal_assumptions.html#exchangeability-have-we-accounted-for-confounding",
+    "title": "31  Assumptions of causal effect estimation",
+    "section": "31.3 Exchangeability: have we accounted for confounding?",
+    "text": "31.3 Exchangeability: have we accounted for confounding?\nYou will recognize this core question from most of the work you have done this term. Let us consider an example. Suppose vegetation density (C) affects both predator activity (X) and nestling mass (Y), and our central question is about the effect of predator activity (X) on nestling mass (Y). Here is our DAG:\n\n\n\n\n\nflowchart LR\n  C[\"Vegetation density (C)\"] --&gt; X[\"Predator activity (X)\"]\n  C --&gt; Y[\"Nestling mass (Y)\"]\n  X --&gt; Y\n\n\n\n\n\n\nFor estimating the effect of predator activity (X) on nestling mass (Y), the DAG says to adjust for (C) to block the backdoor path from (X) to (Y). Exchangeability means that, after adjustment for (C), no important causes remain that make the exposure groups differ in their potential outcomes. This is just a fancy way of asking, “have we accounted for confounders?” Or, if you want a more formal way to ask this question:\n\nAmong sites with the same vegetation density (C), are sites with different predator activity (X) comparable in their potential nestling mass (Y) under the same level of predator activity (or is there some other way they differ)?\n\nYour DAG work has been exhaustively aimed at answering this question. The answer depends on your expert knowledge, study design, measurement, and evidence.",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>31</span>  <span class='chapter-title'>Assumptions of causal effect estimation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_02_causal_assumptions.html#consistency-is-the-intervention-clear",
+    "href": "chapters/06_02_causal_assumptions.html#consistency-is-the-intervention-clear",
+    "title": "31  Assumptions of causal effect estimation",
+    "section": "31.4 Consistency: is the intervention clear?",
+    "text": "31.4 Consistency: is the intervention clear?\nThe assumption of consistency connects the intervention we describe to the outcomes we observe. If a site actually receives exposure level (x), its observed outcome should correspond to the outcome we mean by “that site under exposure (x).” Yes, this seems obvious (if not a bit strange), but it is critical to step back, look at the interventions that you are envisioning for your causal estimation, and re-ask:\n\nWhat would it mean, in this study, to set predator activity to “low”?\n\nA chosen intervention level can be realistic but still leave the meaning of the intervention unclear. For example, 50% vegetation density could be measured as cover, which could result from planting shrubs, natural regrowth, or fire exclusion. If those different types of cover also change other features of the sytem that affect nestling mass, the intervention of “set vegetation cover to 50%” may combine different types of interventions.\nConsistency is a scientific assumption about what the exposure means; a regression cannot test it.This is why defining the exposure and intervention levels (and eventual contrast) matters. This is also why we have spend so much time working through the meaning of difference variables in your DAGs.",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>31</span>  <span class='chapter-title'>Assumptions of causal effect estimation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_02_causal_assumptions.html#positivity-is-the-comparison-supported",
+    "href": "chapters/06_02_causal_assumptions.html#positivity-is-the-comparison-supported",
+    "title": "31  Assumptions of causal effect estimation",
+    "section": "31.5 Positivity: is the comparison supported?",
+    "text": "31.5 Positivity: is the comparison supported?\nEven with a well-justified DAG and a clear intervention, the data must contain relevant comparisons. If nearly all sites with low vegetation density have high predator activity (and vice verse), a model may still be used to predict what happens to nestling mass at both low and high predator densities for every vegetation value. However, some of those predictions may rely on extrapolation and not actual data.\nThe next tutorial uses visual assessment of plots and cut()-based tables to ask where both exposure levels (used for defining an intervention) are well-represented (or well-supported). This can get a bit complicated when there are several confounders in your system; in this case, support must be considered across those confounders’ joint profiles rather not one variable at a time.\n\n\n\n\n\n\nNoteSupport matters for prediction, too!\n\n\n\nSupport is useful to examine for prediction as well as causal inference. A model may output a prediction for a combination of variables that was rare or absent in the original data, but that prediction relies on extrapolation and may generalize very poorly. In causal analysis, positivity asks a narrower question: do we have support for our chosen exposure levels at the confounder profiles that are actually present in our study population?",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>31</span>  <span class='chapter-title'>Assumptions of causal effect estimation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_02_causal_assumptions.html#summary-keep-these-questions-beside-every-causal-estimate",
+    "href": "chapters/06_02_causal_assumptions.html#summary-keep-these-questions-beside-every-causal-estimate",
+    "title": "31  Assumptions of causal effect estimation",
+    "section": "31.6 Summary: Keep these questions beside every causal estimate!",
+    "text": "31.6 Summary: Keep these questions beside every causal estimate!\n\nExchangeability: Have I used the DAG and study knowledge to address important common causes?\nConsistency: Is the intervention well-defined, and are there any “versions” of the intervention that mean different things for this question?\nPositivity: Do the data support the different comparison levels that I want to describe?\n\nRemember that the statistical model simply provides statistical estimates. The three questions above help us decide whether those estimates can answer our specific causal question(s).",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>31</span>  <span class='chapter-title'>Assumptions of causal effect estimation</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_03_positivity_support.html",
+    "href": "chapters/06_03_positivity_support.html",
+    "title": "32  Checking positivity with plots and simple tables",
+    "section": "",
+    "text": "32.1 Goals\nIn this tutorial, we will:\nThis follows our introduction to causal effects and the brief introduction on the assumptions of causal estimations (exchangeability, consistency, and positivity).",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>32</span>  <span class='chapter-title'>Checking positivity with plots and simple tables</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_03_positivity_support.html#goals",
+    "href": "chapters/06_03_positivity_support.html#goals",
+    "title": "32  Checking positivity with plots and simple tables",
+    "section": "",
+    "text": "Explain positivity as a requirement for comparing exposure conditions among similar sites.\nSee why a model can predict where the data provide little direct comparison.\nUse cut() and table() to inspect support in your own data.",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>32</span>  <span class='chapter-title'>Checking positivity with plots and simple tables</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_03_positivity_support.html#start-with-the-causal-question",
+    "href": "chapters/06_03_positivity_support.html#start-with-the-causal-question",
+    "title": "32  Checking positivity with plots and simple tables",
+    "section": "32.2 Start with the causal question",
+    "text": "32.2 Start with the causal question\nLet us begin with a very simple example that we have seen before. Suppose we want the total effect of exposure B versus A (e.g. high versus low predator activity) on outcome (Y) (e.g. nestling mass). Vegetation density (C) affects both exposure and outcome:\n\n\n\n\n\nflowchart LR\n  C[\"Vegetation density (C)\"] --&gt; X[\"Exposure (A or B)\"]\n  C --&gt; Y[\"Outcome (Y)\"]\n  X --&gt; Y\n\n\n\n\n\n\nThe DAG says to adjust for vegetation as the confounder. Positivity asks whether sites with comparable vegetation are observed under both exposure A and B. This is exactly what you would do when designing an experiment. For this example’s binary exposure (A and B), the population condition to meet the positivity assumption is:\n\\[0 &lt; P(X=B \\mid C=c) &lt; 1\\]\nIn plain language: neither exposure condition should be impossible among the kinds of sites we want to compare. Of course, you only see B in the assumption above. The probability that B is represented at a given vegetation density must be less than one, just as the probability that A is represented at a given vegetation density must be greater than zero.",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>32</span>  <span class='chapter-title'>Checking positivity with plots and simple tables</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_03_positivity_support.html#think-of-a-controlled-experiment",
+    "href": "chapters/06_03_positivity_support.html#think-of-a-controlled-experiment",
+    "title": "32  Checking positivity with plots and simple tables",
+    "section": "32.3 Think of a controlled experiment",
+    "text": "32.3 Think of a controlled experiment\nSuppose your primary question was to test the effect of exposure (A or B) on your response variable. To account for random variation across your landscape, you might assign A or B samples across sites within sparse and dense vegetation in the following way:\n\n\n\nVegetation\nA\nB\n\n\n\n\nSparse\n25\n25\n\n\nDense\n25\n25\n\n\n\nBoth exposure conditions occur in each vegetation group, so within-group comparisons are possible. If the counts instead looked like the following, the comparison would be missing within each group:\n\n\n\nVegetation\nA\nB\n\n\n\n\nSparse\n50\n0\n\n\nDense\n0\n50\n\n\n\nAdditional sampling for the exposures would not create the missing comparison. In an observational study, we cannot assign exposure randomly as we would in an experiment. Therefore, we must inspect whether the observed data provide useful comparisons to make causal inference.",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>32</span>  <span class='chapter-title'>Checking positivity with plots and simple tables</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_03_positivity_support.html#caution-a-model-can-predict-beyond-the-observed-comparisons",
+    "href": "chapters/06_03_positivity_support.html#caution-a-model-can-predict-beyond-the-observed-comparisons",
+    "title": "32  Checking positivity with plots and simple tables",
+    "section": "32.4 Caution: A model can predict beyond the observed comparisons",
+    "text": "32.4 Caution: A model can predict beyond the observed comparisons\nThe example below has very few B sites at low vegetation values and few or no A sites at high values. A Gaussian GLM can still draw predictions for A and B across the full range. After all, it is statistical math, and such math cannot make higher order decisions for you. The dashed lines mark the boundaries of an approximate region where both exposure groups are well jointly represented.\nHere is the code to generate the data for the following graph:\n\n# Install ggplot2 once if needed:\n# install.packages(\"ggplot2\")\nlibrary(ggplot2)\nset.seed(410)\n\n# A is common up to 0.55. B is rare below -0.25 and common above it.\nn_A &lt;- 180\nn_B &lt;- 180\nn_B_rare &lt;- 6\n\ndemo &lt;- data.frame(\n  vegetation = c(\n    runif(n_A, -0.75, 0.55),\n    runif(n_B_rare, -0.70, -0.25),\n    runif(n_B - n_B_rare, -0.25, 0.80)\n  ),\n  exposure = factor(\n    c(rep(\"A\", n_A), rep(\"B\", n_B)),\n    levels = c(\"A\", \"B\")\n  )\n)\n\n# Illustrative continuous outcome.\ndemo$outcome &lt;- 12 + 1.4 * demo$vegetation +\n  2.2 * (demo$exposure == \"B\") + rnorm(nrow(demo), sd = 1.1)\n\n# Ordinary GLM predictions under A and B across vegetation values.\nfit &lt;- glm(\n  outcome ~ exposure * vegetation,\n  family = gaussian(link = \"identity\"),\n  data = demo\n)\n\nNext, the need to prediction from the GLM model object. The predict() function uses the fitted GLM to estimate the outcome for each combination of predictor values that we provide. Here, we generate predictions across the specified vegetation range (−0.75 to 0.80) for each exposure group (A and B), then calculate approximate 95% confidence intervals. These intervals describe uncertainty in the estimated mean, not variation among individual observations. The model will predict combinations even where there are few or no data, so a narrow confidence interval does not necessarily mean a prediction has good support. For a GLM, these predictions and intervals are on the link scale by default. Take a look at the code below and experiment with adding variables.\n\npred &lt;- expand.grid(\n  vegetation = seq(-0.75, 0.80, length.out = 160),\n  exposure = factor(c(\"A\", \"B\"), levels = c(\"A\", \"B\"))\n)\npred_fit &lt;- predict(fit, newdata = pred, se.fit = TRUE)\npred$estimate &lt;- as.numeric(pred_fit$fit)\npred$lower &lt;- pred$estimate - 1.96 * as.numeric(pred_fit$se.fit)\npred$upper &lt;- pred$estimate + 1.96 * as.numeric(pred_fit$se.fit)\n\nWe use 1.96 because approximately 95% of a normal distribution falls within 1.96 standard deviations of its mean. When the estimate’s sampling distribution is normal, adding and subtracting 1.96 standard errors gives an approximate 95% confidence interval, according to this formula:\n\\[\n\\text{95\\% CI} = \\text{estimate} \\pm 1.96 \\times \\text{standard error}.\n\\] Then, we can plot these raw data and modeled predicted relationships to see the problem at hand. Expand this box to see the R code used to generate this plot.\n\n\n\n\n\n\nNoteCode for plotting the graph below\n\n\n\n\n\n\n# Separate observed A and B sites into rows in the upper panel.\nobserved &lt;- transform(\n  demo,\n  panel = \"Observed exposure\",\n  row = ifelse(exposure == \"A\", 2, 1)\n)\npred$panel &lt;- \"Model predictions\"\npanel_order &lt;- c(\"Observed exposure\", \"Model predictions\")\nobserved$panel &lt;- factor(observed$panel, levels = panel_order)\npred$panel &lt;- factor(pred$panel, levels = panel_order)\nrow_labels &lt;- data.frame(\n  vegetation = -1.02,\n  row = c(2, 1),\n  exposure = factor(c(\"A\", \"B\"), levels = c(\"A\", \"B\")),\n  panel = factor(rep(\"Observed exposure\", 2), levels = panel_order)\n)\n\np &lt;- ggplot() +\n  geom_point(\n    data = observed,\n    aes(vegetation, row, color = exposure),\n    position = position_jitter(height = 0.08, width = 0),\n    alpha = 0.60, size = 1.6\n  ) +\n  geom_text(\n    data = row_labels,\n    aes(vegetation, row, label = exposure, color = exposure),\n    hjust = 0, fontface = \"bold\", show.legend = FALSE\n  ) +\n  geom_ribbon(\n    data = pred,\n    aes(vegetation, ymin = lower, ymax = upper,\n        fill = exposure, group = exposure),\n    alpha = 0.16, color = NA\n  ) +\n  geom_line(\n    data = pred,\n    aes(vegetation, estimate, color = exposure, group = exposure),\n    linewidth = 1\n  ) +\n  geom_vline(\n    xintercept = c(-0.25, 0.55),\n    color = \"#B65D47\", linetype = \"dashed\"\n  ) +\n  facet_grid(panel ~ ., scales = \"free_y\") +\n  scale_color_manual(values = c(A = \"#357A9B\", B = \"#D38A35\")) +\n  scale_fill_manual(values = c(A = \"#357A9B\", B = \"#D38A35\")) +\n  scale_x_continuous(\n    limits = c(-1.08, 0.82),\n    breaks = seq(-1.0, 0.8, 0.2)\n  ) +\n  scale_y_continuous(breaks = NULL) +\n  labs(\n    x = \"Vegetation density (C)\",\n    y = NULL,\n    color = \"Exposure\",\n    fill = \"Exposure\"\n  ) +\n  theme_classic(base_size = 12) +\n  theme(\n    panel.grid = element_blank(),\n    axis.text.y = element_blank(),\n    axis.ticks.y = element_blank(),\n    axis.line.x.top = element_blank(),\n    axis.line.y.right = element_blank(),\n    strip.background = element_rect(fill = \"#E5E7EB\", color = \"#C9D1D9\"),\n    strip.text.y = element_text(face = \"bold\"),\n    legend.position = \"bottom\"\n  )\n\n\n\n\n\n\n\n\n\n\n\n\n\nWe have now predicted the effect of exposures A and B on our response variable across the whole vegetation range. But, as you can see in the upper panel, there are very few B sites at low vegetation and few or no A sites at high vegetation. The model has little direct comparison in those regions, so those predicted outputs rely mostly on extrapolation. Therefore, we can say that predictions in these ranges are not well-supported by the data.\nThe graph helps us see where comparisons are likely very weak. Now we can quantitatively assess how many observations from each exposure group are available across the vegetation range. For this, we can use some very simple tools.",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>32</span>  <span class='chapter-title'>Checking positivity with plots and simple tables</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_03_positivity_support.html#use-cut-and-table-to-inspect-support",
+    "href": "chapters/06_03_positivity_support.html#use-cut-and-table-to-inspect-support",
+    "title": "32  Checking positivity with plots and simple tables",
+    "section": "32.5 Use cut() and table() to inspect support",
+    "text": "32.5 Use cut() and table() to inspect support\nFor a continuous confounder such as vegetation, cut() groups values into intervals. table() then counts how many observations from each exposure group fall in each interval.\n\ndemo$vegetation_bin &lt;- cut(\n  demo$vegetation,\n  breaks = seq(-0.8, 0.8, by = 0.2),\n  include.lowest = TRUE\n)\n\n# Counts in each vegetation interval by exposure.\nsupport_counts &lt;- with(demo, table(vegetation_bin, exposure))\nsupport_counts\n\n              exposure\nvegetation_bin  A  B\n   [-0.8,-0.6] 21  1\n   (-0.6,-0.4] 24  4\n   (-0.4,-0.2] 24 10\n   (-0.2,0]    30 35\n   (0,0.2]     26 34\n   (0.2,0.4]   33 36\n   (0.4,0.6]   22 28\n   (0.6,0.8]    0 32\n\n# Within-interval proportions in A and B.\nround(prop.table(support_counts, margin = 1), 2)\n\n              exposure\nvegetation_bin    A    B\n   [-0.8,-0.6] 0.95 0.05\n   (-0.6,-0.4] 0.86 0.14\n   (-0.4,-0.2] 0.71 0.29\n   (-0.2,0]    0.46 0.54\n   (0,0.2]     0.43 0.57\n   (0.2,0.4]   0.48 0.52\n   (0.4,0.6]   0.44 0.56\n   (0.6,0.8]   0.00 1.00\n\n\nSome intervals contain very few observations from one exposure group; some contain none. Counts show how much data are available, and proportions show the exposure mix within each interval. These are diagnostics, not a formal pass/fail test. A nonzero count does not guarantee strong support, and an empty sample cell does not prove that the population probability is zero.\n\n\n\n\n\n\nNoteWhen should we check this kind support?\n\n\n\nYou can use cut() and table() during data exploration to see which combinations are common or rare. However, checking every variable can draw attention to gaps that are irrelevant to your causal question. Separate tables can also miss gaps in combinations of confounders. Once the DAG identifies your adjustment set, focus your support check on those variables jointly, for your specific exposure question.\n\n\nLet us examine one more way to visualize data sparsity.\n\n32.5.1 Visualize support with a heatmap\nEach row represents a vegetation interval, and each column represents an exposure group. The numbers show how many observations fall in each combination; darker cells indicate more observations.\n\nlibrary(ggplot2)\n\ndemo$vegetation_bin &lt;- cut(\n  demo$vegetation,\n  breaks = seq(-0.8, 0.8, by = 0.2),\n  include.lowest = TRUE\n)\n\n# Retain all combinations, including those with zero observations.\nsupport_grid &lt;- as.data.frame(\n  with(demo, table(vegetation_bin, exposure)),\n  responseName = \"n\"\n)\n\nggplot(support_grid, aes(x = exposure, y = vegetation_bin, fill = n)) +\n  geom_tile(color = \"grey80\", linewidth = 0.4) +\n  geom_text(aes(label = n), size = 4) +\n  scale_fill_gradient(\n    low = \"white\",\n    high = \"#0072B2\",\n    name = \"Observations\"\n  ) +\n  labs(\n    title = \"Exposure support across vegetation density\",\n    x = \"Exposure group\",\n    y = \"Vegetation density\"\n  ) +\n  theme_minimal(base_size = 12) +\n  theme(panel.grid = element_blank())\n\n\n\n\n\n\n\n\nRead across each vegetation interval. Does it contain observations from both A and B? A zero indicates no observed comparison within that interval; small counts indicate that the comparison rests on few observations.\nThis example purposefully used the binary exposure, but this can easily be done for continuous variables by binning the continuous range. This will be your challenge (to do with your own data, if applicable).",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>32</span>  <span class='chapter-title'>Checking positivity with plots and simple tables</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_03_positivity_support.html#support-across-multiple-confounders",
+    "href": "chapters/06_03_positivity_support.html#support-across-multiple-confounders",
+    "title": "32  Checking positivity with plots and simple tables",
+    "section": "32.6 Support across multiple confounders",
+    "text": "32.6 Support across multiple confounders\nWhat about in the case where you have multiple confounders? Suppose that season and habitat joined vegetation density in the set of confounders. We would then need to ask whether both exposure groups occur within all same vegetation–season–habitat combinations. Let us take a look at this.\n\n32.6.1 Add season and habitat to the demonstration data\nFirst, let us add some simulated confounders to our demo dataset:\n\nset.seed(4710)\n\n# Add to the existing demo dataset.\nis_B &lt;- demo$exposure == \"B\"\n\n# Spring is more common in B; autumn is more common in A.\ndemo$season &lt;- factor(\n  ifelse(\n    runif(nrow(demo)) &lt; ifelse(is_B, 0.80, 0.30),\n    \"Spring\", \"Autumn\"\n  ),\n  levels = c(\"Spring\", \"Autumn\")\n)\n\n# Forest habitat is more common in B than in A.\ndemo$habitat &lt;- factor(\n  ifelse(\n    runif(nrow(demo)) &lt; ifelse(is_B, 0.85, 0.25),\n    \"Forest\", \"Shrubland\"\n  ),\n  levels = c(\"Forest\", \"Shrubland\")\n)\n\n# Update the outcome so all three confounders affect it.\ndemo$outcome &lt;- 12 +\n  1.4 * demo$vegetation +\n  2.2 * (demo$exposure == \"B\") +\n  1.2 * (demo$season == \"Spring\") +\n  1.6 * (demo$habitat == \"Forest\") +\n  rnorm(nrow(demo), sd = 1.1)\n\nFor this hypothetical example, we assign season and habitat using different probabilities in the two exposure groups. This creates the desired imbalance in support. Our proposed DAG treats vegetation, season, and habitat as pre-exposure common causes of exposure and outcome (i.e. confounders).\n\n\n32.6.2 Count observations within joint profiles\nSo, how do we quantitatively assess positivity in this complex case? First, we divide vegetation into intervals. Then count observations from A and B within each vegetation–season–habitat combination.\n\ndemo$vegetation_bin &lt;- cut(\n  demo$vegetation,\n  breaks = seq(-0.8, 0.8, by = 0.2),\n  include.lowest = TRUE\n)\n\njoint_counts &lt;- with(\n  demo,\n  table(vegetation_bin, season, habitat, exposure)\n)\n\nftable(\n  joint_counts,\n  row.vars = c(\"vegetation_bin\", \"season\", \"habitat\"),\n  col.vars = \"exposure\"\n)\n\n                                exposure  A  B\nvegetation_bin season habitat                 \n[-0.8,-0.6]    Spring Forest              1  1\n                      Shrubland           0  0\n               Autumn Forest              6  0\n                      Shrubland          14  0\n(-0.6,-0.4]    Spring Forest              2  4\n                      Shrubland           4  0\n               Autumn Forest              3  0\n                      Shrubland          15  0\n(-0.4,-0.2]    Spring Forest              0  8\n                      Shrubland           4  1\n               Autumn Forest              3  0\n                      Shrubland          17  1\n(-0.2,0]       Spring Forest              4 29\n                      Shrubland           6  2\n               Autumn Forest              6  4\n                      Shrubland          14  0\n(0,0.2]        Spring Forest              0 21\n                      Shrubland           8  5\n               Autumn Forest              4  7\n                      Shrubland          14  1\n(0.2,0.4]      Spring Forest              2 23\n                      Shrubland           4  3\n               Autumn Forest              8  7\n                      Shrubland          19  3\n(0.4,0.6]      Spring Forest              1 19\n                      Shrubland           4  4\n               Autumn Forest              2  5\n                      Shrubland          15  0\n(0.6,0.8]      Spring Forest              0 21\n                      Shrubland           0  4\n               Autumn Forest              0  5\n                      Shrubland           0  2\n\n\nAt first, the output is a bit daunting. Each row is a joint confounder profile. Read across it to compare the numbers of observations in A and B. Here is how we interpret the table:\n\nBoth A and B occur: we can compare outcomes between exposure groups within that combination. A comparison based on only a few sites may be unreliable.\nOnly A or only B occurs: we have no observed counterpart for comparison. Predicting the missing group’s outcome requires extrapolation.\nNeither occurs: we have no sampled sites with that combination. This matters if we want our effect estimate to apply to those sites.\n\n\n\n32.6.3 Inspect the exposure proportions within each profile\nSometimes, converting to proportions make the sampling discrepancies a bit easier to see. The next table shows the proportion of observations in A and B within each joint profile.\n\njoint_proportions &lt;- prop.table(\n  joint_counts,\n  margin = c(1, 2, 3)\n)\n\nftable(\n  round(joint_proportions, 2),\n  row.vars = c(\"vegetation_bin\", \"season\", \"habitat\"),\n  col.vars = \"exposure\"\n)\n\n                                exposure    A    B\nvegetation_bin season habitat                     \n[-0.8,-0.6]    Spring Forest             0.50 0.50\n                      Shrubland           NaN  NaN\n               Autumn Forest             1.00 0.00\n                      Shrubland          1.00 0.00\n(-0.6,-0.4]    Spring Forest             0.33 0.67\n                      Shrubland          1.00 0.00\n               Autumn Forest             1.00 0.00\n                      Shrubland          1.00 0.00\n(-0.4,-0.2]    Spring Forest             0.00 1.00\n                      Shrubland          0.80 0.20\n               Autumn Forest             1.00 0.00\n                      Shrubland          0.94 0.06\n(-0.2,0]       Spring Forest             0.12 0.88\n                      Shrubland          0.75 0.25\n               Autumn Forest             0.60 0.40\n                      Shrubland          1.00 0.00\n(0,0.2]        Spring Forest             0.00 1.00\n                      Shrubland          0.62 0.38\n               Autumn Forest             0.36 0.64\n                      Shrubland          0.93 0.07\n(0.2,0.4]      Spring Forest             0.08 0.92\n                      Shrubland          0.57 0.43\n               Autumn Forest             0.53 0.47\n                      Shrubland          0.86 0.14\n(0.4,0.6]      Spring Forest             0.05 0.95\n                      Shrubland          0.50 0.50\n               Autumn Forest             0.29 0.71\n                      Shrubland          1.00 0.00\n(0.6,0.8]      Spring Forest             0.00 1.00\n                      Shrubland          0.00 1.00\n               Autumn Forest             0.00 1.00\n                      Shrubland          0.00 1.00\n\n\nA proportion near zero or one indicates an uneven exposure mix. NaN means the profile contains no observations, so its proportions cannot be calculated. However, it is also important to read these proportions alongside the previous count table, as a 50:50 split could represent two observations or two hundred.\n\n\n\n\n\n\nNoteImportant: Support for which comparison?\n\n\n\nFor a continuous exposure, having observations across its overall range is not enough. If we want to compare predator activity of values 2 versus 3, we need a few observations near both values among sites with similar confounder values. Support for a comparison of 2 versus 3 does not automatically support a comparison of values 1 versus 5. Binning provides a first look, but we need to examine support for specific intervention comparisons before we do our final g-computation for causal estimates.",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>32</span>  <span class='chapter-title'>Checking positivity with plots and simple tables</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_03_positivity_support.html#what-population-does-the-estimate-describe",
+    "href": "chapters/06_03_positivity_support.html#what-population-does-the-estimate-describe",
+    "title": "32  Checking positivity with plots and simple tables",
+    "section": "32.7 What population does the estimate describe?",
+    "text": "32.7 What population does the estimate describe?\nYou can average intervention predictions over the full study population. But if some sites have little or no exposure overlap at their vegetation values, those predictions rely on extrapolation. An estimate restricted to a well-supported region describes that restricted population; it is not automatically the ATE for every subject in the your study. In other words, choose the target population from the scientific question, then report where support is weak and what that means for interpretation. Most importanty, do not remove confounders from the DAG just to make the overlap look better!",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>32</span>  <span class='chapter-title'>Checking positivity with plots and simple tables</span>"
+    ]
+  },
+  {
+    "objectID": "chapters/06_03_positivity_support.html#take-home-message",
+    "href": "chapters/06_03_positivity_support.html#take-home-message",
+    "title": "32  Checking positivity with plots and simple tables",
+    "section": "32.8 Take-home message",
+    "text": "32.8 Take-home message\nPositivity asks whether the data provide the comparison your causal question requires. Use plots and simple tables to see where exposure groups overlap across the confounder profiles in your target population. A fitted model can produce a number outside those regions, but the data provide less direct evidence there.",
+    "crumbs": [
+      "Part IV: Estimating Causal Effects",
+      "<span class='chapter-number'>32</span>  <span class='chapter-title'>Checking positivity with plots and simple tables</span>"
+    ]
   }
 ]

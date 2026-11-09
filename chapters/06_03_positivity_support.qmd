@@ -1,0 +1,399 @@
+---
+title: "Checking positivity with plots and simple tables"
+subtitle: "Does the data support the exposure comparison we want to make?"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: false
+    code-copy: true
+execute:
+  warning: false
+  message: false
+editor_options: 
+  chunk_output_type: console
+---
+
+## Goals
+
+In this tutorial, we will:
+
+1. Explain positivity as a requirement for comparing exposure conditions among similar sites.
+2. See why a model can predict where the data provide little direct comparison.
+3. Use `cut()` and `table()` to inspect support in your own data.
+
+This follows our introduction to causal effects and the brief introduction on the assumptions of causal estimations (exchangeability, consistency, and positivity). 
+
+## Start with the causal question
+
+Let us begin with a very simple example that we have seen before. Suppose we want the total effect of exposure B versus A (e.g. high versus low predator activity) on outcome \(Y\) (e.g. nestling mass). Vegetation density \(C\) affects both exposure and outcome:
+
+```{mermaid}
+flowchart LR
+  C["Vegetation density (C)"] --> X["Exposure (A or B)"]
+  C --> Y["Outcome (Y)"]
+  X --> Y
+```
+
+The DAG says to adjust for vegetation as the confounder. Positivity asks whether sites with comparable vegetation are observed under **both** exposure A and B. This is exactly what you would do when designing an experiment. For this example's binary exposure (A and B), the population condition to meet the positivity assumption is:
+
+$$0 < P(X=B \mid C=c) < 1$$
+
+In plain language: neither exposure condition should be impossible among the kinds of sites we want to compare. Of course, you only see B in the assumption above. The probability that B is represented at a given vegetation density must be less than one, just as the probability that A is represented at a given vegetation density must be greater than zero. 
+
+## Think of a controlled experiment
+
+Suppose your primary question was to test the effect of exposure (A or B) on your response variable. To account for random variation across your landscape, you might assign A or B samples across sites within sparse and dense vegetation in the following way:
+
+| Vegetation | A | B |
+|---|---:|---:|
+| Sparse | 25 | 25 |
+| Dense | 25 | 25 |
+
+Both exposure conditions occur in each vegetation group, so within-group comparisons are possible. If the counts instead looked like the following, the comparison would be missing within each group:
+
+| Vegetation | A | B |
+|---|---:|---:|
+| Sparse | 50 | 0 |
+| Dense | 0 | 50 |
+
+Additional sampling for the exposures would not create the missing comparison. In an observational study, we cannot assign exposure randomly as we would in an experiment. Therefore, we must inspect whether the observed data provide useful comparisons to make causal inference.
+
+## Caution: A model can predict beyond the observed comparisons
+
+The example below has very few B sites at low vegetation values and few or no A sites at high values. A Gaussian GLM can still draw predictions for A and B across the full range. After all, it is statistical math, and such math cannot make higher order decisions for you. The dashed lines mark the boundaries of an approximate region where both exposure groups are well jointly represented.
+
+Here is the code to generate the data for the following graph:
+
+```{r}
+#| label: glm-prediction-and-support
+#| fig-width: 9
+#| fig-height: 6
+#| fig-align: center
+#| fig-cap: "The GLM predicts outcomes under A and B across vegetation values. The dashed lines mark an approximate shared-support region; the observations show that comparisons are weak outside it."
+#| fig-alt: "Two-panel plot. The upper panel shows observed A and B exposures across vegetation, with few B observations at low vegetation and few or no A observations at high vegetation. The lower panel shows GLM predictions under both exposures across the full range."
+# Install ggplot2 once if needed:
+# install.packages("ggplot2")
+library(ggplot2)
+set.seed(410)
+
+# A is common up to 0.55. B is rare below -0.25 and common above it.
+n_A <- 180
+n_B <- 180
+n_B_rare <- 6
+
+demo <- data.frame(
+  vegetation = c(
+    runif(n_A, -0.75, 0.55),
+    runif(n_B_rare, -0.70, -0.25),
+    runif(n_B - n_B_rare, -0.25, 0.80)
+  ),
+  exposure = factor(
+    c(rep("A", n_A), rep("B", n_B)),
+    levels = c("A", "B")
+  )
+)
+
+# Illustrative continuous outcome.
+demo$outcome <- 12 + 1.4 * demo$vegetation +
+  2.2 * (demo$exposure == "B") + rnorm(nrow(demo), sd = 1.1)
+
+# Ordinary GLM predictions under A and B across vegetation values.
+fit <- glm(
+  outcome ~ exposure * vegetation,
+  family = gaussian(link = "identity"),
+  data = demo
+)
+```
+
+Next, the need to prediction from the GLM model object. The `predict()` function uses the fitted GLM to estimate the outcome for each combination of predictor values that we provide. Here, we generate predictions across the specified vegetation range (−0.75 to 0.80) for each exposure group (A and B), then calculate approximate 95% confidence intervals. These intervals describe uncertainty in the estimated mean, not variation among individual observations. **The model will predict combinations even where there are few or no data, so a narrow confidence interval does not necessarily mean a prediction has good support.** For a GLM, these predictions and intervals are on the link scale by default. Take a look at the code below and experiment with adding variables. 
+
+```{r}
+pred <- expand.grid(
+  vegetation = seq(-0.75, 0.80, length.out = 160),
+  exposure = factor(c("A", "B"), levels = c("A", "B"))
+)
+pred_fit <- predict(fit, newdata = pred, se.fit = TRUE)
+pred$estimate <- as.numeric(pred_fit$fit)
+pred$lower <- pred$estimate - 1.96 * as.numeric(pred_fit$se.fit)
+pred$upper <- pred$estimate + 1.96 * as.numeric(pred_fit$se.fit)
+
+
+```
+
+We use **1.96** because approximately 95% of a normal distribution falls within 1.96 standard deviations of its mean. When the estimate's sampling distribution is normal, adding and subtracting **1.96 standard errors** gives an approximate 95% confidence interval, according to this formula:
+
+$$
+\text{95\% CI} = \text{estimate} \pm 1.96 \times \text{standard error}.
+$$
+Then, we can plot these raw data and modeled predicted relationships to see the problem at hand. Expand this box to see the R code used to generate this plot.
+
+::: {.callout-note title="Code for plotting the graph below" collapse="true"}
+
+```{r}
+#| fig-show: hide
+
+# Separate observed A and B sites into rows in the upper panel.
+observed <- transform(
+  demo,
+  panel = "Observed exposure",
+  row = ifelse(exposure == "A", 2, 1)
+)
+pred$panel <- "Model predictions"
+panel_order <- c("Observed exposure", "Model predictions")
+observed$panel <- factor(observed$panel, levels = panel_order)
+pred$panel <- factor(pred$panel, levels = panel_order)
+row_labels <- data.frame(
+  vegetation = -1.02,
+  row = c(2, 1),
+  exposure = factor(c("A", "B"), levels = c("A", "B")),
+  panel = factor(rep("Observed exposure", 2), levels = panel_order)
+)
+
+p <- ggplot() +
+  geom_point(
+    data = observed,
+    aes(vegetation, row, color = exposure),
+    position = position_jitter(height = 0.08, width = 0),
+    alpha = 0.60, size = 1.6
+  ) +
+  geom_text(
+    data = row_labels,
+    aes(vegetation, row, label = exposure, color = exposure),
+    hjust = 0, fontface = "bold", show.legend = FALSE
+  ) +
+  geom_ribbon(
+    data = pred,
+    aes(vegetation, ymin = lower, ymax = upper,
+        fill = exposure, group = exposure),
+    alpha = 0.16, color = NA
+  ) +
+  geom_line(
+    data = pred,
+    aes(vegetation, estimate, color = exposure, group = exposure),
+    linewidth = 1
+  ) +
+  geom_vline(
+    xintercept = c(-0.25, 0.55),
+    color = "#B65D47", linetype = "dashed"
+  ) +
+  facet_grid(panel ~ ., scales = "free_y") +
+  scale_color_manual(values = c(A = "#357A9B", B = "#D38A35")) +
+  scale_fill_manual(values = c(A = "#357A9B", B = "#D38A35")) +
+  scale_x_continuous(
+    limits = c(-1.08, 0.82),
+    breaks = seq(-1.0, 0.8, 0.2)
+  ) +
+  scale_y_continuous(breaks = NULL) +
+  labs(
+    x = "Vegetation density (C)",
+    y = NULL,
+    color = "Exposure",
+    fill = "Exposure"
+  ) +
+  theme_classic(base_size = 12) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    axis.line.x.top = element_blank(),
+    axis.line.y.right = element_blank(),
+    strip.background = element_rect(fill = "#E5E7EB", color = "#C9D1D9"),
+    strip.text.y = element_text(face = "bold"),
+    legend.position = "bottom"
+  )
+```
+
+:::
+
+```{r}
+#| echo: false
+
+p
+
+```
+
+We have now predicted the effect of exposures A and B on our response variable across the whole vegetation range. But, as you can see in the upper panel, there are very few B sites at low vegetation and few or no A sites at high vegetation. The model has little direct comparison in those regions, so those predicted outputs rely mostly on extrapolation. Therefore, we can say that predictions in these ranges are not well-supported by the data.
+
+The graph helps us see where comparisons are likely very weak. Now we can quantitatively assess how many observations from each exposure group are available across the vegetation range. For this, we can use some very simple tools. 
+
+## Use `cut()` and `table()` to inspect support
+
+For a continuous confounder such as vegetation, `cut()` groups values into intervals. `table()` then counts how many observations from each exposure group fall in each interval.
+
+```{r}
+#| label: bin-and-count-support
+demo$vegetation_bin <- cut(
+  demo$vegetation,
+  breaks = seq(-0.8, 0.8, by = 0.2),
+  include.lowest = TRUE
+)
+
+# Counts in each vegetation interval by exposure.
+support_counts <- with(demo, table(vegetation_bin, exposure))
+support_counts
+
+# Within-interval proportions in A and B.
+round(prop.table(support_counts, margin = 1), 2)
+```
+
+Some intervals contain very few observations from one exposure group; some contain none. Counts show how much data are available, and proportions show the exposure mix within each interval. These are diagnostics, not a formal pass/fail test. A nonzero count does not guarantee strong support, and an empty sample cell does not prove that the population probability is zero.
+
+::: {.callout-note title="When should we check this kind support?"}
+You can use `cut()` and `table()` during data exploration to see which combinations are common or rare. However, checking every variable can draw attention to gaps that are irrelevant to your causal question. Separate tables can also miss gaps in combinations of confounders. Once the DAG identifies your adjustment set, focus your support check on those variables jointly, for your specific exposure question.  
+:::
+
+Let us examine one more way to visualize data sparsity. 
+
+### Visualize support with a heatmap
+
+Each row represents a vegetation interval, and each column represents an exposure group. The numbers show how many observations fall in each combination; darker cells indicate more observations.
+
+```{r}
+#| label: vegetation-exposure-heatmap
+#| fig-width: 6
+#| fig-height: 5
+
+library(ggplot2)
+
+demo$vegetation_bin <- cut(
+  demo$vegetation,
+  breaks = seq(-0.8, 0.8, by = 0.2),
+  include.lowest = TRUE
+)
+
+# Retain all combinations, including those with zero observations.
+support_grid <- as.data.frame(
+  with(demo, table(vegetation_bin, exposure)),
+  responseName = "n"
+)
+
+ggplot(support_grid, aes(x = exposure, y = vegetation_bin, fill = n)) +
+  geom_tile(color = "grey80", linewidth = 0.4) +
+  geom_text(aes(label = n), size = 4) +
+  scale_fill_gradient(
+    low = "white",
+    high = "#0072B2",
+    name = "Observations"
+  ) +
+  labs(
+    title = "Exposure support across vegetation density",
+    x = "Exposure group",
+    y = "Vegetation density"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid = element_blank())
+```
+
+Read across each vegetation interval. Does it contain observations from both A and B? A zero indicates no observed comparison within that interval; small counts indicate that the comparison rests on few observations. 
+
+This example purposefully used the binary exposure, but this can easily be done for continuous variables by binning the continuous range. This will be your challenge (to do with your own data, if applicable).
+
+
+## Support across multiple confounders
+
+What about in the case where you have multiple confounders? Suppose that season and habitat joined vegetation density in the set of confounders. We would then need to ask whether both exposure groups occur within all **same vegetation–season–habitat combinations**. Let us take a look at this.
+
+### Add season and habitat to the demonstration data
+
+First, let us add some simulated confounders to our demo dataset:
+
+```{r}
+#| label: add-demo-confounders
+
+set.seed(4710)
+
+# Add to the existing demo dataset.
+is_B <- demo$exposure == "B"
+
+# Spring is more common in B; autumn is more common in A.
+demo$season <- factor(
+  ifelse(
+    runif(nrow(demo)) < ifelse(is_B, 0.80, 0.30),
+    "Spring", "Autumn"
+  ),
+  levels = c("Spring", "Autumn")
+)
+
+# Forest habitat is more common in B than in A.
+demo$habitat <- factor(
+  ifelse(
+    runif(nrow(demo)) < ifelse(is_B, 0.85, 0.25),
+    "Forest", "Shrubland"
+  ),
+  levels = c("Forest", "Shrubland")
+)
+
+# Update the outcome so all three confounders affect it.
+demo$outcome <- 12 +
+  1.4 * demo$vegetation +
+  2.2 * (demo$exposure == "B") +
+  1.2 * (demo$season == "Spring") +
+  1.6 * (demo$habitat == "Forest") +
+  rnorm(nrow(demo), sd = 1.1)
+```
+
+For this hypothetical example, we assign season and habitat using different probabilities in the two exposure groups. This creates the desired imbalance in support. Our proposed DAG treats vegetation, season, and habitat as pre-exposure common causes of exposure and outcome (i.e. confounders).
+
+### Count observations within joint profiles
+
+So, how do we quantitatively assess positivity in this complex case? First, we divide vegetation into intervals. Then count observations from A and B within each vegetation–season–habitat combination.
+
+```{r}
+#| label: demo-joint-support-counts
+
+demo$vegetation_bin <- cut(
+  demo$vegetation,
+  breaks = seq(-0.8, 0.8, by = 0.2),
+  include.lowest = TRUE
+)
+
+joint_counts <- with(
+  demo,
+  table(vegetation_bin, season, habitat, exposure)
+)
+
+ftable(
+  joint_counts,
+  row.vars = c("vegetation_bin", "season", "habitat"),
+  col.vars = "exposure"
+)
+```
+At first, the output is a bit daunting. Each row is a joint confounder profile. Read across it to compare the numbers of observations in A and B. Here is how we interpret the table: 
+
+- **Both A and B occur:** we can compare outcomes between exposure groups within that combination. A comparison based on only a few sites may be unreliable.
+- **Only A or only B occurs:** we have no observed counterpart for comparison. Predicting the missing group’s outcome requires extrapolation.
+- **Neither occurs:** we have no sampled sites with that combination. This matters if we want our effect estimate to apply to those sites.
+
+### Inspect the exposure proportions within each profile
+
+Sometimes, converting to proportions make the sampling discrepancies a bit easier to see. The next table shows the proportion of observations in A and B within each joint profile.
+
+```{r}
+#| label: demo-joint-support-proportions
+
+joint_proportions <- prop.table(
+  joint_counts,
+  margin = c(1, 2, 3)
+)
+
+ftable(
+  round(joint_proportions, 2),
+  row.vars = c("vegetation_bin", "season", "habitat"),
+  col.vars = "exposure"
+)
+```
+
+A proportion near zero or one indicates an uneven exposure mix. `NaN` means the profile contains no observations, so its proportions cannot be calculated. However, it is also important to read these proportions alongside the previous count table, as a 50:50 split could represent two observations or two hundred.
+
+::: {.callout-note title="Important: Support for which comparison?"}
+For a continuous exposure, having observations across its overall range is not enough. If we want to compare predator activity of values 2 versus 3, we need a few observations near both values among sites with similar confounder values. Support for a comparison of 2 versus 3 does not automatically support a comparison of values 1 versus 5. Binning provides a first look, but we need to examine support for specific intervention comparisons before we do our final g-computation for causal estimates.
+:::
+
+## What population does the estimate describe?
+
+You can average intervention predictions over the full study population. But if some sites have little or no exposure overlap at their vegetation values, those predictions rely on extrapolation. An estimate restricted to a well-supported region describes that **restricted population**; it is not automatically the ATE for every subject in the your study. In other words, choose the target population from the scientific question, then report where support is weak and what that means for interpretation. Most importanty, do not remove confounders from the DAG just to make the overlap look better!
+
+## Take-home message
+
+**Positivity asks whether the data provide the comparison your causal question requires.** Use plots and simple tables to see where exposure groups overlap across the confounder profiles in your target population. A fitted model can produce a number outside those regions, but the data provide less direct evidence there.

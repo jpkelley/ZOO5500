@@ -1,0 +1,671 @@
+---
+title: "Estimating total, direct, and indirect effects"
+format:
+  html:
+    toc: true
+    code-fold: false
+execute:
+  warning: false
+  message: false
+editor_options:
+  chunk_output_type: console
+---
+
+## What are we estimating?
+
+We have already used DAGs to identify causal pathways and decide what variables to adjust for. In this section, we will estimate how much of an effect acts directly and how much acts through a mediator (or mediators). We will go through three common scenarios:
+
+- a single mediator and a continuous outcome;
+- a binary outcome, estimating effects on the probability scale;
+- two mediated pathways and one direct path.
+
+We will start with this DAG:
+
+```{mermaid}
+flowchart TD
+    C["C: Vegetation density"] --> X["X: Predator risk"]
+    C --> M["M: Parental nest-visit activity"]
+    C --> Y["Y: Nestling mass"]
+    X --> M
+    X --> Y
+    M --> Y
+```
+
+Predator risk might affect nestling mass **directly**, or **indirectly** by changing parental nest-visit activity. Vegetation density is a pre-exposure confounder: it affects predator risk, parental activity, and nestling mass. These arrows specify the hypothetical system used in this tutorial.
+
+The **total effect** includes both causal pathways from predator risk to mass:
+
+$$
+\underbrace{TE}_{\text{Total effect}}
+=
+\underbrace{DE}_{\text{Direct effect}}
++
+\underbrace{IE}_{\text{Indirect effect}}
+$$
+
+For our first additive linear example, we can estimate the total effect by adjusting for vegetation but not the mediator. We can estimate the direct effect by adjusting for both vegetation and the mediator. The indirect effect is then the difference:
+
+$$
+IE = TE - DE
+$$
+
+We will also estimate the same effects using interventions. Throughout, we compare **predator risk = 1** with **predator risk = 0**. Predator risk is a standardized index: 0 is its population mean and 1 is one standard deviation above that mean. Its sample mean and standard deviation will differ slightly from 0 and 1.
+
+We will use subtraction throughout. For the binary outcome and the separate mediator contributions, we will subtract average predictions under explicit intervention scenarios.
+
+## Load packages
+
+```{r}
+library(ggplot2)
+```
+
+## 1. One confounder, one mediator, and a continuous outcome
+
+For this example, suppose that:
+
+- increasing vegetation density increases predator risk, nest-visit activity, and nestling mass;
+- increasing predator risk reduces parental nest visits;
+- increasing parental nest visits increases mass by delivering more food;
+- predator risk also reduces mass through mechanisms outside this mediator.
+
+We will use a nonzero direct effect so that both pathways in the DAG contribute to the total effect. Nest-visit activity is a centered index (again, for simplicity) while negative values represent activity below the reference level (i.e. they do not represent negative numbers of visits).
+
+### Simulate the system (making some stuff up again)
+
+```{r}
+set.seed(123)
+n <- 1000
+
+vegetation <- rnorm(n)
+
+# Population mean = 0 and population SD = 1.
+predator_risk <- 0.6 * vegetation + rnorm(n, 0, 0.8)
+
+nest_visits <- 0.5 * vegetation - 1.2 * predator_risk +
+  rnorm(n, 0, 0.7)
+
+nestling_mass <- 20 + 0.8 * vegetation - 0.4 * predator_risk +
+  1.3 * nest_visits + rnorm(n, 0, 1)
+
+dat <- data.frame(vegetation, predator_risk, nest_visits, nestling_mass)
+head(dat)
+```
+
+### Fit the total- and direct-effect models
+
+First, estimate the total effect. Adjust for the confounder, but **do not condition on the mediator**.
+
+```{r}
+mod_total <- glm(nestling_mass ~ predator_risk + vegetation, data = dat)
+```
+
+Next, include the mediator to estimate the direct effect under this causal structure.
+
+```{r}
+mod_outcome <- glm(
+  nestling_mass ~ predator_risk + nest_visits + vegetation,
+  data = dat
+)
+```
+
+Vegetation belongs in both models. Adding the mediator changes which causal pathways contribute to the predator-risk coefficient; adjusting for vegetation blocks the noncausal paths.
+
+### Subtract to estimate the indirect effect
+
+The predator-risk coefficient in `mod_total` estimates the total effect. The predator-risk coefficient in `mod_outcome` estimates the direct effect.
+
+```{r}
+total <- unname(coef(mod_total)["predator_risk"])
+direct <- unname(coef(mod_outcome)["predator_risk"])
+indirect <- total - direct
+
+point_coefficients <- c(Total = total, Direct = direct, Indirect = indirect)
+point_coefficients
+```
+
+`coef()` extracts the model coefficients, `["predator_risk"]` selects the exposure coefficient, and `unname()` removes its original label. The final line assigns the labels Total, Direct, and Indirect.
+
+Because we simulated the system, we know the true effects shown below. Our estimates will differ because of sampling variation.
+
+| Effect | True change in mass for risk 0 → 1 |
+|---|---:|
+| Total | −1.96 g |
+| Direct | −0.40 g |
+| Indirect | −1.96 − (−0.40) = −1.56 g |
+
+Both pathways reduce mass in this example. The indirect effect occurs because increased predator risk reduces nest visits, which reduces food delivery.
+
+### Estimate the same effects using interventions
+
+You already know how to intervene on an exposure. Here, we will separate its input to the outcome model from its input to the mediator model.
+
+Compare three scenarios:
+
+| scenario | Risk supplied to outcome model | Visits generated under |
+|---|---:|---|
+| baseline | 0 | Risk = 0 |
+| change risk alone | 1 | Risk = 0 |
+| change risk and visits | 1 | Risk = 1 |
+
+**Keep each observation's vegetation density unchanged in all three scenarios.** Then average predictions across those same vegetation values. This standardizes all scenarios to the vegetation distribution in our sample.
+
+First, fit the mediator model, also adjusting for vegetation.
+
+```{r}
+mod_mediator <- glm(nest_visits ~ predator_risk + vegetation, data = dat)
+```
+
+Now predict mean nest visits for each observation under risk = 0 and risk = 1.
+
+```{r}
+d0 <- dat
+d0$predator_risk <- 0
+
+d1 <- dat
+d1$predator_risk <- 1
+
+m0 <- predict(mod_mediator, newdata = d0)
+m1 <- predict(mod_mediator, newdata = d1)
+```
+
+Unlike an intervention on vegetation, an intervention on predator risk replaces only the process generating predator risk. Vegetation keeps its observed values, and its effects on visits and mass remain in the predictions.
+
+Build the three scenarios and predict mass.
+
+```{r}
+baseline <- d0
+baseline$nest_visits <- m0
+
+risk_only <- d1
+risk_only$nest_visits <- m0
+
+risk_and_visits <- d1
+risk_and_visits$nest_visits <- m1
+
+scenario_mass <- c(
+  Baseline = mean(predict(mod_outcome, newdata = baseline)),
+  Risk_only = mean(predict(mod_outcome, newdata = risk_only)),
+  Risk_and_visits = mean(predict(mod_outcome, newdata = risk_and_visits))
+)
+scenario_mass
+```
+
+For this additive linear outcome model, using the conditional mean mediator values gives the average outcome under each scenario. We will need to account for mediator variation when we use a binary outcome.
+
+Now subtract:
+
+```{r}
+one_path_contrasts <- function(p) {
+  c(
+    Total = unname(p["Risk_and_visits"] - p["Baseline"]),
+    Direct = unname(p["Risk_only"] - p["Baseline"]),
+    Indirect = unname(p["Risk_and_visits"] - p["Risk_only"])
+  )
+}
+
+point_linear <- one_path_contrasts(scenario_mass)
+
+rbind(
+  Coefficient_subtraction = point_coefficients,
+  Intervention_subtraction = point_linear
+)
+```
+
+The two approaches agree here because we used additive ordinary least-squares models with the same observations and the same confounder adjustment.
+
+The intervention contrasts define a **natural direct effect** and its corresponding **natural indirect effect**, averaged over vegetation. In the direct scenario, visits remain as they would be under baseline risk. This differs from setting visits to one arbitrary fixed value for every observation, which defines a **controlled direct effect**. For these additive linear models, the direct contrasts coincide numerically.
+
+### Bootstrap the estimates
+
+For each bootstrap sample:
+
+1. Sample rows with replacement.
+2. Refit the mediator and outcome models to those same rows.
+3. Predict the three intervention scenarios, keeping vegetation unchanged within each sampled row.
+4. Subtract and save the estimates.
+
+We will wrap the intervention steps in a function so we can repeat them.
+
+```{r}
+linear_effects <- function(d) {
+  m_mod <- glm(nest_visits ~ predator_risk + vegetation, data = d)
+  y_mod <- glm(nestling_mass ~ predator_risk + nest_visits + vegetation,
+              data = d)
+
+  d0 <- d
+  d0$predator_risk <- 0
+  d1 <- d
+  d1$predator_risk <- 1
+
+  m0 <- predict(m_mod, newdata = d0)
+  m1 <- predict(m_mod, newdata = d1)
+
+  baseline <- d0
+  baseline$nest_visits <- m0
+  risk_only <- d1
+  risk_only$nest_visits <- m0
+  risk_and_visits <- d1
+  risk_and_visits$nest_visits <- m1
+
+  p <- c(
+    Baseline = mean(predict(y_mod, newdata = baseline)),
+    Risk_only = mean(predict(y_mod, newdata = risk_only)),
+    Risk_and_visits = mean(predict(y_mod, newdata = risk_and_visits))
+  )
+  one_path_contrasts(p)
+}
+
+# Point estimates come from the original data.
+point_linear <- linear_effects(dat)
+
+set.seed(456)
+iter <- 2000  # Use 200 while trying the code, then return to 2000.
+
+boot_linear <- replicate(iter, {
+  idx <- sample(seq_len(nrow(dat)), replace = TRUE)
+  linear_effects(dat[idx, ])
+})
+```
+
+Rows of `boot_linear` are effects; columns are bootstrap samples. We use the 2.5th and 97.5th percentiles as a 95% bootstrap confidence interval.
+
+```{r}
+effect_table <- function(point, boot) {
+  ci <- t(apply(boot, 1, quantile, probs = c(0.025, 0.975)))
+  data.frame(
+    effect = names(point),
+    estimate = unname(point),
+    lower = ci[, 1],
+    upper = ci[, 2],
+    row.names = NULL
+  )
+}
+
+results_linear <- effect_table(point_linear, boot_linear)
+results_linear
+```
+
+The bootstrap provides uncertainty around the original-data estimates. We do not replace those point estimates with the mean of the bootstrap estimates.
+
+### Plot the effects
+
+```{r}
+plot_effects <- function(results, y_label) {
+  results$effect <- factor(results$effect, levels = results$effect)
+  ggplot(results, aes(x = effect, y = estimate,
+                     ymin = lower, ymax = upper)) +
+    geom_hline(yintercept = 0, linetype = 2, color = "grey50") +
+    geom_pointrange() +
+    labs(x = NULL, y = y_label) +
+    theme_minimal(base_size = 14)
+}
+
+plot_effects(results_linear, "Change in nestling mass (g)")
+```
+
+**Check your understanding:** Which noncausal paths would be open if we omitted vegetation? Why do we retain vegetation when predicting every intervention scenario?
+
+## 2. The same causal structure with a binary outcome
+
+Now change the outcome to **nesting success** (0 or 1). Keep the confounder, mediator, and direct path.
+
+```{mermaid}
+flowchart TD
+    C["C: Vegetation density"] --> X["X: Predator risk"]
+    C --> M["M: Parental nest-visit activity"]
+    C --> Y["Y: Nesting success"]
+    X --> M
+    X --> Y
+    M --> Y
+```
+
+The question is: **How does increasing predator risk from 0 to 1 change the probability of nesting success, directly and through nest visits?**
+
+### Simulate and fit the system
+
+```{r}
+set.seed(789)
+dat_binary <- dat[c("vegetation", "predator_risk", "nest_visits")]
+
+eta <- -0.5 + 0.5 * dat_binary$vegetation -
+  0.4 * dat_binary$predator_risk + 1.3 * dat_binary$nest_visits
+
+dat_binary$nesting_success <- rbinom(nrow(dat_binary), 1, plogis(eta))
+
+mod_mediator_binary <- lm(
+  nest_visits ~ predator_risk + vegetation,
+  data = dat_binary
+)
+mod_outcome_binary <- glm(
+  nesting_success ~ predator_risk + nest_visits + vegetation,
+  family = binomial,
+  data = dat_binary
+)
+```
+
+Subtracting predator-risk coefficients from two logistic regressions does not generally give the indirect effect on the probability scale. Instead, use the same three intervention scenarios and subtract their average predicted probabilities.
+
+### Include variation in nest visits
+
+For a logistic outcome model, the probability predicted at the mean mediator generally differs from the average probability across mediator values. We therefore need variation around the predicted nest-visit means.
+
+For this example, use the residuals from the mediator model as an empirical sample of that variation. A residual is the difference between an observation's measured visits and its fitted mean. Add the same residual to that observation's predicted visits under risk = 0 and risk = 1.
+
+This represents changing risk while retaining each observation's deviation from its predicted mean activity. It relies on the additive mediator model with an error term independent of predator risk and vegetation, as specified in our simulation.
+
+```{r}
+d0 <- dat_binary
+d0$predator_risk <- 0
+
+d1 <- dat_binary
+d1$predator_risk <- 1
+
+u <- residuals(mod_mediator_binary)
+m0 <- predict(mod_mediator_binary, newdata = d0) + u
+m1 <- predict(mod_mediator_binary, newdata = d1) + u
+```
+
+These residuals represent mediator variation, not uncertainty in the fitted coefficients. The bootstrap below captures estimation uncertainty.
+
+### Predict success and subtract
+
+Vegetation again stays at its observed value for each row in all three scenarios.
+
+```{r}
+baseline <- d0
+baseline$nest_visits <- m0
+risk_only <- d1
+risk_only$nest_visits <- m0
+risk_and_visits <- d1
+risk_and_visits$nest_visits <- m1
+
+scenario_probabilities <- c(
+  Baseline = mean(predict(mod_outcome_binary, newdata = baseline,
+                          type = "response")),
+  Risk_only = mean(predict(mod_outcome_binary, newdata = risk_only,
+                           type = "response")),
+  Risk_and_visits = mean(predict(mod_outcome_binary, newdata = risk_and_visits,
+                                 type = "response"))
+)
+
+scenario_probabilities
+point_binary <- one_path_contrasts(scenario_probabilities)
+point_binary
+```
+
+The contrasts have the same interpretation as before:
+
+- **Direct:** change risk alone − baseline.
+- **Indirect:** change risk and visits − change risk alone.
+- **Total:** change risk and visits − baseline.
+
+An effect of `-0.10` means a decrease of **10 percentage points** in success probability. It does not mean a 10% relative decrease.
+
+These are natural-effect contrasts under the stated structural assumptions. The direct and indirect effects add to the total on this probability-difference scale. They are not log-odds coefficients.
+
+### Bootstrap both models together
+
+Refit both models, recalculate the mediator residuals, predict the three scenarios, and subtract within each bootstrap sample.
+
+```{r}
+binary_effects <- function(d) {
+  m_mod <- lm(nest_visits ~ predator_risk + vegetation, data = d)
+  y_mod <- glm(nesting_success ~ predator_risk + nest_visits + vegetation,
+               family = binomial, data = d)
+
+  d0 <- d
+  d0$predator_risk <- 0
+  d1 <- d
+  d1$predator_risk <- 1
+
+  u <- residuals(m_mod)
+  m0 <- predict(m_mod, newdata = d0) + u
+  m1 <- predict(m_mod, newdata = d1) + u
+
+  baseline <- d0
+  baseline$nest_visits <- m0
+  risk_only <- d1
+  risk_only$nest_visits <- m0
+  risk_and_visits <- d1
+  risk_and_visits$nest_visits <- m1
+
+  p <- c(
+    Baseline = mean(predict(y_mod, newdata = baseline, type = "response")),
+    Risk_only = mean(predict(y_mod, newdata = risk_only, type = "response")),
+    Risk_and_visits = mean(predict(y_mod, newdata = risk_and_visits,
+                                  type = "response"))
+  )
+  one_path_contrasts(p)
+}
+
+point_binary <- binary_effects(dat_binary)
+
+set.seed(1011)
+boot_binary <- replicate(iter, {
+  idx <- sample(seq_len(nrow(dat_binary)), replace = TRUE)
+  binary_effects(dat_binary[idx, ])
+})
+
+results_binary <- effect_table(point_binary, boot_binary)
+results_binary
+plot_effects(results_binary, "Change in probability of nesting success")
+```
+
+**Check your understanding:** Why did we include mediator variation here, although predicted mediator means were sufficient for the additive linear outcome?
+
+## 3. Add a second mediated pathway
+
+Finally, suppose predator risk also increases **parental vigilance**, which reduces nestling mass by taking time away from feeding.
+
+Keep the original direct path and confounder. Vegetation now also affects vigilance.
+
+```{mermaid}
+flowchart TD
+    C["C: Vegetation density"] --> X["X: Predator risk"]
+    C --> M1["M1: Parental nest-visit activity"]
+    C --> M2["M2: Parental vigilance"]
+    C --> Y["Y: Nestling mass"]
+    X --> M1
+    X --> M2
+    X --> Y
+    M1 --> Y
+    M2 --> Y
+```
+
+The mediators operate in parallel: neither causes the other in this example. Their remaining errors are independent once we account for risk and vegetation. These are assumptions about the causal system, not conclusions from model fit.
+
+We will return to a continuous outcome with additive linear relationships so that the partition stays simple.
+
+### Simulate and fit the system
+
+```{r}
+set.seed(1213)
+n <- 1000
+
+vegetation <- rnorm(n)
+predator_risk <- 0.6 * vegetation + rnorm(n, 0, 0.8)
+nest_visits <- 0.5 * vegetation - 1.2 * predator_risk +
+  rnorm(n, 0, 0.7)
+vigilance <- 0.4 * vegetation + 0.8 * predator_risk +
+  rnorm(n, 0, 0.7)
+
+nestling_mass <- 20 + 0.8 * vegetation - 0.4 * predator_risk +
+  1.3 * nest_visits - 0.9 * vigilance + rnorm(n, 0, 1)
+
+dat_two <- data.frame(vegetation, predator_risk, nest_visits,
+                      vigilance, nestling_mass)
+
+mod_visits <- lm(nest_visits ~ predator_risk + vegetation, data = dat_two)
+mod_vigilance <- lm(vigilance ~ predator_risk + vegetation, data = dat_two)
+mod_mass <- lm(
+  nestling_mass ~ predator_risk + nest_visits + vigilance + vegetation,
+  data = dat_two
+)
+```
+
+### Define four scenarios
+
+Subtracting the direct effect from the total gives the **combined indirect effect**. To separate the two mediated contributions, change one mediator at a time.
+
+| Scenario | Risk supplied to outcome model | Visits generated under | Vigilance generated under |
+|---|---:|---|---|
+| Baseline | 0 | Risk = 0 | Risk = 0 |
+| Change risk alone | 1 | Risk = 0 | Risk = 0 |
+| Also change visits | 1 | Risk = 1 | Risk = 0 |
+| Also change vigilance | 1 | Risk = 1 | Risk = 1 |
+
+Keep the same vegetation values in every scenario and average predictions across those values.
+
+- **Direct effect:** change risk alone − baseline.
+- **Indirect effect through visits:** also change visits − change risk alone.
+- **Indirect effect through vigilance:** also change vigilance − also change visits.
+- **Total effect:** also change vigilance − baseline.
+
+$$
+\underbrace{TE}_{\text{Total effect}}
+=
+\underbrace{DE}_{\text{Direct effect}}
++
+\underbrace{IE_{\text{visits}}}_{\text{Indirect effect through visits}}
++
+\underbrace{IE_{\text{vigilance}}}_{\text{Indirect effect through vigilance}}
+$$
+
+### Predict mass in each scenario
+
+For this additive linear outcome model, the conditional mean mediator values are sufficient.
+
+```{r}
+two_path_scenarios <- function(d, m1_mod, m2_mod, y_mod) {
+  d0 <- d
+  d0$predator_risk <- 0
+  d1 <- d
+  d1$predator_risk <- 1
+
+  visits0 <- predict(m1_mod, newdata = d0)
+  visits1 <- predict(m1_mod, newdata = d1)
+  vigilance0 <- predict(m2_mod, newdata = d0)
+  vigilance1 <- predict(m2_mod, newdata = d1)
+
+  baseline <- d0
+  baseline$nest_visits <- visits0
+  baseline$vigilance <- vigilance0
+
+  risk_only <- d1
+  risk_only$nest_visits <- visits0
+  risk_only$vigilance <- vigilance0
+
+  also_visits <- d1
+  also_visits$nest_visits <- visits1
+  also_visits$vigilance <- vigilance0
+
+  also_vigilance <- d1
+  also_vigilance$nest_visits <- visits1
+  also_vigilance$vigilance <- vigilance1
+
+  c(
+    Baseline = mean(predict(y_mod, newdata = baseline)),
+    Risk_only = mean(predict(y_mod, newdata = risk_only)),
+    Also_visits = mean(predict(y_mod, newdata = also_visits)),
+    Also_vigilance = mean(predict(y_mod, newdata = also_vigilance))
+  )
+}
+
+scenario_mass_two <- two_path_scenarios(
+  dat_two, mod_visits, mod_vigilance, mod_mass
+)
+scenario_mass_two
+```
+
+### Subtract to isolate each contribution
+
+```{r}
+two_path_contrasts <- function(p) {
+  c(
+    Total = unname(p["Also_vigilance"] - p["Baseline"]),
+    Direct = unname(p["Risk_only"] - p["Baseline"]),
+    Via_visits = unname(p["Also_visits"] - p["Risk_only"]),
+    Via_vigilance = unname(p["Also_vigilance"] - p["Also_visits"])
+  )
+}
+
+point_two <- two_path_contrasts(scenario_mass_two)
+point_two
+
+# The two indirect contributions sum to total minus direct.
+sum(point_two[c("Via_visits", "Via_vigilance")])
+unname(point_two["Total"] - point_two["Direct"])
+```
+
+Because we simulated the system, we know the true effects. The fitted estimates will differ because of sampling variation.
+
+| Effect | True change in mass for risk 0 → 1 |
+|---|---:|
+| Direct | −0.40 g |
+| Through nest visits | −1.56 g |
+| Through vigilance | −0.72 g |
+| Combined indirect | −2.28 g |
+| Total | −2.68 g |
+
+We changed visits before vigilance. With these additive linear relationships, reversing their order gives the same individual contributions. With interactions or a nonlinear outcome model, the allocation can depend on the sequence. In that case, specify which sequence defines the contributions rather than treating them as a unique partition.
+
+If one mediator causes the other, these parallel-mediator scenarios also need to change to reflect that causal ordering.
+
+### Bootstrap the estimates
+
+Resample rows, refit all three models, predict the four scenarios, and subtract.
+
+```{r}
+two_path_effects <- function(d) {
+  m1_mod <- lm(nest_visits ~ predator_risk + vegetation, data = d)
+  m2_mod <- lm(vigilance ~ predator_risk + vegetation, data = d)
+  y_mod <- lm(
+    nestling_mass ~ predator_risk + nest_visits + vigilance + vegetation,
+    data = d
+  )
+
+  p <- two_path_scenarios(d, m1_mod, m2_mod, y_mod)
+  two_path_contrasts(p)
+}
+
+point_two <- two_path_effects(dat_two)
+
+set.seed(1415)
+boot_two <- replicate(iter, {
+  idx <- sample(seq_len(nrow(dat_two)), replace = TRUE)
+  two_path_effects(dat_two[idx, ])
+})
+
+results_two <- effect_table(point_two, boot_two)
+results_two$effect <- c("Total", "Direct", "Through visits", "Through vigilance")
+results_two
+plot_effects(results_two, "Change in nestling mass (g)")
+```
+
+**Check your understanding:** Why does total minus direct identify only the combined indirect effect? Which pair of scenarios isolates the contribution through vigilance?
+
+## What makes these causal estimates?
+
+These calculations do not establish the DAG. We specified the system and generated independent errors, including a pre-exposure confounder that we measured and adjusted for.
+
+For causal interpretation, we require:
+
+- exchangeability for the exposure–outcome, exposure–mediator, and mediator–outcome comparisons after the appropriate adjustment;
+- consistency and adequate support for the exposure and mediator scenarios;
+- correctly specified models, including the additive mediator error structure used for the binary example;
+- no exposure-induced mediator–outcome confounder for the natural-effect interpretation.
+
+Natural effects also require assumptions linking mediator values under one exposure with outcomes under another exposure. Our structural equations and independent errors supply those assumptions. They do not automatically hold in an observational study.
+
+With two parallel mediators, we additionally assumed no causal arrow between the mediators and no unmeasured common cause of them or of either mediator and the outcome, beyond the measured vegetation variable. Those assumptions support the separate pathway interpretations used here.
+
+Every scenario retains the same confounder distribution. Within each bootstrap sample, the same sampled vegetation values are used for every scenario. Across bootstrap samples, resampling also captures uncertainty in that population distribution.
+
+The row bootstrap is appropriate because our simulated observations are independent. For repeated observations within nests, individuals, or sites, resample the independent sampling units and keep their observations together.
+
+**The key lesson:** use the DAG to decide what to adjust for and which variables an intervention changes. Then subtract outcomes under the corresponding scenarios. Bootstrap the entire estimation procedure to carry uncertainty into the contrasts.
+
+## Further reading
+
+- VanderWeele and Vansteelandt (2010). [Odds ratios for mediation analysis for a dichotomous outcome](https://pmc.ncbi.nlm.nih.gov/articles/PMC2998205/).
+- Valeri and VanderWeele (2013). [Mediation analysis allowing for exposure–mediator interactions and causal interpretation](https://pmc.ncbi.nlm.nih.gov/articles/PMC3659198/).

@@ -1,0 +1,211 @@
+---
+title: "Partitioning effects with linked GLMs"
+format:
+  html:
+    toc: true
+editor_options: 
+  chunk_output_type: console
+---
+
+## From an overall effect to linked equations
+
+A **total-effect model** uses an adjustment set to estimate the overall effect of predator risk on mass. For our DAG, it adjusts for vegetation and leaves the mediators out:
+
+```{r}
+#| eval: false
+mod_total <- glm(nestling_mass ~ predator_risk + vegetation, data = dat_two)
+```
+
+This model combines all causal pathways into one risk effect. It does not describe how visits and vigilance transmit that effect.
+
+Here, we instead fit **one equation for each mediator and one for mass**. These equations share variables: visits and vigilance are responses in their own models and predictors in the mass model. We link their coefficients to calculate each pathway's contribution, then add those contributions to obtain the total.
+
+| Approach | Predictor choice | What it estimates |
+|---|---|---|
+| Single total-effect model | Exposure plus a sufficient confounder adjustment set; omit mediators | Overall effect across all causal pathways |
+| Linked parent-set models | Each response's direct causes in the DAG | Local relationships that we combine into pathway effects and a total |
+
+The goal is still to estimate effects of predator risk on mass. What changes is whether we estimate the overall effect with one model or build it from the relationships along each pathway.
+
+## Recreate the same simulated data
+
+This is the exact simulation from the previous multiple-mediator example, including the seed and order of random sample draws. Predator risk is a continuous standardized index, the same as before. We also compare predator risk = 0 with risk = 1, as before. Visits and vigilance are centered activity indices, and mass is measured in grams. You get the idea.
+
+```{r}
+set.seed(1213)
+n <- 1000
+
+vegetation <- rnorm(n)
+predator_risk <- 0.6 * vegetation + rnorm(n, 0, 0.8)
+nest_visits <- 0.5 * vegetation - 1.2 * predator_risk +
+  rnorm(n, 0, 0.7)
+vigilance <- 0.4 * vegetation + 0.8 * predator_risk +
+  rnorm(n, 0, 0.7)
+
+nestling_mass <- 20 + 0.8 * vegetation - 0.4 * predator_risk +
+  1.3 * nest_visits - 0.9 * vigilance + rnorm(n, 0, 1)
+
+dat_two <- data.frame(vegetation, predator_risk, nest_visits,
+                      vigilance, nestling_mass)
+head(dat_two)
+```
+
+These data have associated causal assumptions encoded in our familiar DAG:
+
+```{mermaid}
+flowchart TD
+    C["C: Vegetation density"] --> X["X: Predator risk"]
+    C --> M1["M1: Parental nest-visit activity"]
+    C --> M2["M2: Parental vigilance"]
+    C --> Y["Y: Nestling mass"]
+    X --> M1
+    X --> M2
+    X --> Y
+    M1 --> Y
+    M2 --> Y
+```
+
+
+## Identify the parent sets
+
+A variable's **parents** are the variables with arrows pointing directly into it. For each response, include those parents as predictors. This gives each equation a specific role: representing the local process generating that response.
+
+For this DAG, the parent sets are:
+
+| Response | Parent set | Model |
+|---|---|---|
+| Nest visits | Predator risk, vegetation | `mod_visits` |
+| Vigilance | Predator risk, vegetation | `mod_vigilance` |
+| Nestling mass | Predator risk, vegetation, nest visits, vigilance | `mod_mass` |
+
+Visits and vigilance are parallel mediators: neither causes the other. Their parent sets therefore do not include each other.
+
+In each diagram below, **blue nodes are the predictors (parents)**, the **orange node is the response**, and grey nodes are outside that equation. The arrows remain the same; we are highlighting a different equation within the same DAG.
+
+### Model for nest visits
+
+```{mermaid}
+flowchart TD
+    C["Vegetation"] --> X["Predator risk"]
+    C --> M1["Nest visits"]
+    C --> M2["Vigilance"]
+    C --> Y["Nestling mass"]
+    X --> M1
+    X --> M2
+    X --> Y
+    M1 --> Y
+    M2 --> Y
+    style C fill:#D6EAF8,stroke:#2E86C1,stroke-width:2px,color:#111111
+    style X fill:#D6EAF8,stroke:#2E86C1,stroke-width:2px,color:#111111
+    style M1 fill:#FDEBD0,stroke:#CA6F1E,stroke-width:3px,color:#111111
+    style M2 fill:#F5F5F5,stroke:#CCCCCC,color:#777777
+    style Y fill:#F5F5F5,stroke:#CCCCCC,color:#777777
+```
+
+### Model for vigilance
+
+```{mermaid}
+flowchart TD
+    C["Vegetation"] --> X["Predator risk"]
+    C --> M1["Nest visits"]
+    C --> M2["Vigilance"]
+    C --> Y["Nestling mass"]
+    X --> M1
+    X --> M2
+    X --> Y
+    M1 --> Y
+    M2 --> Y
+    style C fill:#D6EAF8,stroke:#2E86C1,stroke-width:2px,color:#111111
+    style X fill:#D6EAF8,stroke:#2E86C1,stroke-width:2px,color:#111111
+    style M1 fill:#F5F5F5,stroke:#CCCCCC,color:#777777
+    style M2 fill:#FDEBD0,stroke:#CA6F1E,stroke-width:3px,color:#111111
+    style Y fill:#F5F5F5,stroke:#CCCCCC,color:#777777
+```
+
+### Model for nestling mass
+
+```{mermaid}
+flowchart TD
+    C["Vegetation"] --> X["Predator risk"]
+    C --> M1["Nest visits"]
+    C --> M2["Vigilance"]
+    C --> Y["Nestling mass"]
+    X --> M1
+    X --> M2
+    X --> Y
+    M1 --> Y
+    M2 --> Y
+    style C fill:#D6EAF8,stroke:#2E86C1,stroke-width:2px,color:#111111
+    style X fill:#D6EAF8,stroke:#2E86C1,stroke-width:2px,color:#111111
+    style M1 fill:#D6EAF8,stroke:#2E86C1,stroke-width:2px,color:#111111
+    style M2 fill:#D6EAF8,stroke:#2E86C1,stroke-width:2px,color:#111111
+    style Y fill:#FDEBD0,stroke:#CA6F1E,stroke-width:3px,color:#111111
+```
+
+::: {.callout-note}
+## Why not just use a confounder adjustment set here?
+
+An adjustment set is chosen for a particular effect, such as the total effect of risk on mass. A parent set identifies the direct inputs to one variable's equation. Including visits and vigilance in the mass equation lets us represent their contributions explicitly; we recover the total by combining that equation with the mediator equations.
+:::
+
+We do not need to fit a model for predator risk here: our contrast sets risk to 0 or 1 rather than predicting how it arises. Vegetation remains a baseline variable. Three fitted equations are sufficient for this calculation.
+
+## Fit the linked GLMs
+
+Use the parent sets above. All three models are Gaussian identity-link GLMs, so the relationships are additive and linear.
+
+```{r}
+mod_visits <- glm(nest_visits ~ predator_risk + vegetation,
+                  family = gaussian(link = "identity"), data = dat_two)
+mod_vigilance <- glm(vigilance ~ predator_risk + vegetation,
+                     family = gaussian(link = "identity"), data = dat_two)
+mod_mass <- glm(nestling_mass ~ predator_risk + nest_visits + vigilance + vegetation,
+                family = gaussian(link = "identity"), data = dat_two)
+```
+
+## Multiply along each pathway
+
+Extract the risk-to-mediator coefficients (`a`), mediator-to-mass coefficients (`b`), and direct risk-to-mass coefficient (`c_direct`).
+
+```{r}
+a_visits <- unname(coef(mod_visits)["predator_risk"])
+a_vigilance <- unname(coef(mod_vigilance)["predator_risk"])
+b_visits <- unname(coef(mod_mass)["nest_visits"])
+b_vigilance <- unname(coef(mod_mass)["vigilance"])
+c_direct <- unname(coef(mod_mass)["predator_risk"])
+
+```
+
+For a one-unit change in risk, multiply the two coefficients along each mediated pathway. The direct effect is the risk coefficient in the mass model.
+
+```{r}
+indirect_visits <- a_visits * b_visits
+indirect_vigilance <- a_vigilance * b_vigilance
+direct_effect <- c_direct
+```
+
+## Add the contributions
+
+Add the mediated contributions to obtain the combined indirect effect. Then add the direct effect to obtain the total from this fitted system.
+
+```{r}
+combined_indirect <- indirect_visits + indirect_vigilance
+total_effect <- direct_effect + combined_indirect
+
+point_two <- c(
+  Total = total_effect,
+  Direct = direct_effect,
+  Indirect_visits = indirect_visits,
+  Indirect_vigilance = indirect_vigilance,
+  Combined_indirect = combined_indirect
+)
+point_two
+
+# These agree up to numerical rounding.
+sum(point_two[c("Indirect_visits", "Indirect_vigilance")])
+unname(point_two["Total"] - point_two["Direct"])
+```
+
+These contributions sum exactly to this system's total by construction. That total may differ from the estimate from a separately fitted total-effect model. Coefficient multiplication gives this partition for the additive linear models used here. Simple coefficient products generally do not give effects on the outcome scale for nonlinear models or models with interactions; those require appropriate intervention predictions.
+
+**The key idea:** use parent sets to specify the equations, multiply coefficients along each pathway, and add the resulting pathway effects to obtain the total.

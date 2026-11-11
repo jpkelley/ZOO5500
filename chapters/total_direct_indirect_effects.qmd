@@ -1,0 +1,488 @@
+---
+title: "Total, direct, and indirect effects"
+format:
+  html:
+    toc: true
+    code-fold: false
+execute:
+  warning: false
+  message: false
+editor_options:
+  chunk_output_type: console
+---
+
+## What are we estimating?
+
+We have already used DAGs to identify causal pathways and decide what to adjust for. Here, we will estimate how much of an effect acts directly and how much acts through a mediator.
+
+We will start with the simplest case: one mediator and a continuous outcome. Then, we will use a binary outcome and estimate effects on the probability scale. Finally, we will add a second mediated pathway.
+
+Throughout, we are interested in the effect of **increasing predator risk from 0 to 1**. Predator risk is a standardized index, so this is an increase of one standard deviation.
+
+- **Total effect:** effect of predator risk including changes in the mediator.
+- **Direct effect:** effect of predator risk without transmitting the change through the mediator.
+- **Indirect effect:** effect transmitted through the mediator.
+
+For the additive linear models we use first, holding the mediator constant gives the same direct contrast at any mediator value. For the binary example, we will distinguish holding the mediator at one fixed value from keeping its baseline distribution.
+
+## Load packages
+
+```{r}
+library(ggplot2)
+```
+
+## 1. Start with one mediated pathway
+
+This example simulates a system in which:
+
+- increasing **predator risk** reduces **parental nest-visit activity**;
+- increasing **parental nest-visit activity** reduces **nestling mass**.
+
+Why would visits reduce mass? In this hypothetical system, frequent visits attract predators and cause repeated disturbance. We are isolating this mechanism for the example; we are not assuming that parental visits generally harm nestlings.
+
+So predator risk increases nestling mass **indirectly** by reducing nest visits. For now, there is no direct effect of predator risk on mass.
+
+```{mermaid}
+flowchart LR
+    X["Predator risk"] --> M["Parental nest-visit activity"]
+    M --> Y["Nestling mass"]
+```
+
+### Simulate the system
+
+Nest-visit activity is a standardized index. Negative values represent activity below the reference level, not negative numbers of visits.
+
+```{r}
+set.seed(123)
+n <- 1000
+
+predator_risk <- rnorm(n)
+nest_visits <- -1.2 * predator_risk + rnorm(n, 0, 0.7)
+nestling_mass <- 20 + 0 * predator_risk - 1.3 * nest_visits +
+  rnorm(n, 0, 1)
+
+dat <- data.frame(predator_risk, nest_visits, nestling_mass)
+head(dat)
+```
+
+### Fit the models
+
+First, estimate the total effect. We do **not** condition on the mediator.
+
+```{r}
+mod_total <- lm(nestling_mass ~ predator_risk, data = dat)
+```
+
+Next, include the mediator in the outcome model. Under this simulated causal structure, this lets us estimate the direct effect of predator risk and the effect of nest visits on mass.
+
+```{r}
+mod_outcome <- lm(nestling_mass ~ predator_risk + nest_visits,
+                  data = dat)
+```
+
+Finally, estimate the effect of predator risk on the mediator.
+
+```{r}
+mod_mediator <- lm(nest_visits ~ predator_risk, data = dat)
+```
+
+### Calculate the effects
+
+Call the predator-risk coefficient in the mediator model **a**, the nest-visit coefficient in the outcome model **b**, and the predator-risk coefficient in the outcome model **direct**.
+
+For these additive linear models:
+
+$$
+\text{Indirect effect} = a \times b
+$$
+
+$$
+\text{Total effect} = \text{Direct effect} + \text{Indirect effect}
+$$
+
+```{r}
+a <- unname(coef(mod_mediator)["predator_risk"])
+b <- unname(coef(mod_outcome)["nest_visits"])
+direct <- unname(coef(mod_outcome)["predator_risk"])
+indirect <- a * b
+total <- direct + indirect
+
+c(Total = total, Direct = direct, Indirect = indirect)
+coef(mod_total)["predator_risk"]
+```
+
+The total from the decomposition and the coefficient from `mod_total` agree here because these are ordinary least-squares models fitted to the same observations, with additive terms and no interactions.
+
+We know the true effects because we simulated the system:
+
+| Effect | Calculation | True change in mass |
+|---|---|---:|
+| Direct | 0 | 0 g |
+| Indirect | −1.2 × −1.3 | 1.56 g |
+| Total | 0 + 1.56 | 1.56 g |
+
+The fitted estimates will differ a little because of sampling variation. The estimated direct effect should be near zero, and the total and indirect effects should be similar.
+
+### Bootstrap the estimates
+
+We want uncertainty for the **whole indirect effect**, not separate confidence intervals for a and b.
+
+For each bootstrap sample:
+
+1. Sample rows with replacement.
+2. Refit both models using those same sampled rows.
+3. Calculate the direct, indirect, and total effects.
+4. Save the estimates.
+
+Here is a case where base R code is fairly tidy.
+
+```{r}
+linear_effects <- function(d) {
+  m_mod <- lm(nest_visits ~ predator_risk, data = d)
+  y_mod <- lm(nestling_mass ~ predator_risk + nest_visits, data = d)
+
+  a <- unname(coef(m_mod)["predator_risk"])
+  b <- unname(coef(y_mod)["nest_visits"])
+  direct <- unname(coef(y_mod)["predator_risk"])
+  indirect <- a * b
+
+  c(Total = direct + indirect, Direct = direct, Indirect = indirect)
+}
+
+# Point estimates come from the original data.
+point_linear <- linear_effects(dat)
+
+set.seed(456)
+iter <- 2000  # Use 200 while trying the code, then return to 2000.
+
+boot_linear <- replicate(iter, {
+  idx <- sample(seq_len(nrow(dat)), replace = TRUE)
+  linear_effects(dat[idx, ])
+})
+
+# Rows are effects; columns are bootstrap samples.
+dim(boot_linear)
+```
+
+We use the 2.5th and 97.5th percentiles as a 95% bootstrap confidence interval.
+
+```{r}
+effect_table <- function(point, boot) {
+  ci <- t(apply(boot, 1, quantile, probs = c(0.025, 0.975)))
+  data.frame(
+    effect = names(point),
+    estimate = unname(point),
+    lower = ci[, 1],
+    upper = ci[, 2],
+    row.names = NULL
+  )
+}
+
+results_linear <- effect_table(point_linear, boot_linear)
+results_linear
+```
+
+Do not replace the original-data point estimate with the mean of the bootstrap estimates. Here, the bootstrap distribution is being used to estimate uncertainty.
+
+### Plot the effects
+
+```{r}
+plot_effects <- function(results, y_label) {
+  ggplot(results, aes(x = effect, y = estimate,
+                      ymin = lower, ymax = upper)) +
+    geom_hline(yintercept = 0, linetype = 2, color = "grey50") +
+    geom_pointrange() +
+    labs(x = NULL, y = y_label) +
+    theme_minimal(base_size = 14)
+}
+
+plot_effects(results_linear, "Change in nestling mass (g)")
+```
+
+**Check your understanding:** Why is the indirect effect positive when both component coefficients are negative? What would happen if nest visits increased nestling mass instead?
+
+## 2. Now use a binary outcome
+
+We will keep the same mediator but change the outcome to **nesting success** (0 or 1).
+
+The question is now: **How does increasing predator risk from 0 to 1 change the probability of nesting success?**
+
+### Simulate the outcome
+
+```{r}
+set.seed(789)
+dat_binary <- dat[c("predator_risk", "nest_visits")]
+eta <- -0.5 + 0 * dat_binary$predator_risk -
+  1.3 * dat_binary$nest_visits
+
+dat_binary$nesting_success <- rbinom(nrow(dat_binary), 1, plogis(eta))
+```
+
+### Fit the models
+
+```{r}
+mod_mediator_binary <- lm(nest_visits ~ predator_risk, data = dat_binary)
+mod_outcome_binary <- glm(
+  nesting_success ~ predator_risk + nest_visits,
+  family = binomial,
+  data = dat_binary
+)
+```
+
+With a logistic outcome model, multiplying a and b does not generally give the indirect effect on the probability scale. Nor can we generally decompose the total effect by subtracting exposure coefficients from two logistic regressions.
+
+Instead, we will use predictions to compare three scenarios.
+
+### Define three scenarios
+
+Let `x0 = 0` and `x1 = 1`.
+
+| Scenario | Risk supplied to the outcome model | Nest visits generated under |
+|---|---:|---|
+| Baseline | 0 | Risk = 0 |
+| Change risk alone | 1 | Risk = 0 |
+| Change risk and visits | 1 | Risk = 1 |
+
+The second scenario changes the direct input of predator risk to the outcome while keeping visits as they would have been under baseline risk. The third also lets visits respond.
+
+After averaging the predicted probabilities:
+
+- **Direct:** change risk alone − baseline.
+- **Indirect:** change risk and visits − change risk alone.
+- **Total:** change risk and visits − baseline.
+
+These are a **natural direct effect** and its corresponding **natural indirect effect**. Their sum equals the total effect on the probability-difference scale.
+
+Holding visits at a single fixed value would instead define a **controlled direct effect**. That is a useful question too, but it is a different intervention.
+
+### Generate mediator values and predict success
+
+We need the distribution of visits under each risk level. Simply inserting the predicted mean of visits into a logistic model does not generally give the average success probability.
+
+We will generate values around each predicted mediator mean using the fitted normal error distribution. To keep the numerical approximation stable, use the same evenly spaced normal quantiles for both scenarios and all bootstrap samples. These represent mediator variation; they are not a confidence interval.
+
+```{r}
+x0 <- 0
+x1 <- 1
+z <- qnorm((seq_len(1000) - 0.5) / 1000)
+
+binary_scenarios <- function(m_mod, y_mod, x0, x1, z) {
+  mean_m <- predict(m_mod, newdata = data.frame(predator_risk = c(x0, x1)))
+
+  m0 <- mean_m[1] + sigma(m_mod) * z
+  m1 <- mean_m[2] + sigma(m_mod) * z
+
+  average_success <- function(x, m) {
+    mean(predict(y_mod,
+      newdata = data.frame(predator_risk = x, nest_visits = m),
+      type = "response"
+    ))
+  }
+
+  c(
+    Baseline = average_success(x0, m0),
+    Risk_only = average_success(x1, m0),
+    Risk_and_visits = average_success(x1, m1)
+  )
+}
+
+scenario_probabilities <- binary_scenarios(
+  mod_mediator_binary, mod_outcome_binary, x0, x1, z
+)
+scenario_probabilities
+```
+
+Now calculate the contrasts.
+
+```{r}
+scenario_contrasts <- function(p) {
+  c(
+    Total = unname(p["Risk_and_visits"] - p["Baseline"]),
+    Direct = unname(p["Risk_only"] - p["Baseline"]),
+    Indirect = unname(p["Risk_and_visits"] - p["Risk_only"])
+  )
+}
+
+point_binary <- scenario_contrasts(scenario_probabilities)
+point_binary
+```
+
+An effect of `0.10` means an increase of **10 percentage points** in success probability. It does not mean a 10% relative increase.
+
+### Bootstrap both models together
+
+The mediator model is estimated too. We need to carry its uncertainty into the effects.
+
+```{r}
+binary_effects <- function(d, x0, x1, z) {
+  m_mod <- lm(nest_visits ~ predator_risk, data = d)
+  y_mod <- glm(nesting_success ~ predator_risk + nest_visits,
+               family = binomial, data = d)
+  p <- binary_scenarios(m_mod, y_mod, x0, x1, z)
+  scenario_contrasts(p)
+}
+
+set.seed(1011)
+boot_binary <- replicate(iter, {
+  idx <- sample(seq_len(nrow(dat_binary)), replace = TRUE)
+  binary_effects(dat_binary[idx, ], x0, x1, z)
+})
+
+results_binary <- effect_table(point_binary, boot_binary)
+results_binary
+plot_effects(results_binary, "Change in probability of nesting success")
+```
+
+These confidence intervals include uncertainty from both fitted models. Increasing the number of mediator quantiles improves the numerical integration; increasing the number of bootstrap samples improves the precision of the bootstrap interval endpoints.
+
+### Plot the intervention curves
+
+We can also repeat the three scenarios across a range of predator risk, always comparing with baseline risk = 0.
+
+```{r}
+risk_seq <- seq(-1, 1, length.out = 100)
+
+p_grid <- vapply(risk_seq, function(x) {
+  binary_scenarios(mod_mediator_binary, mod_outcome_binary,
+                   x0 = 0, x1 = x, z = z)
+}, numeric(3))
+
+curve_data <- data.frame(
+  predator_risk = rep(risk_seq, times = 3),
+  probability = as.vector(t(p_grid)),
+  scenario = rep(c("Baseline", "Change risk alone", "Change risk and visits"),
+                 each = length(risk_seq))
+)
+
+ggplot(curve_data, aes(predator_risk, probability, color = scenario)) +
+  geom_line(linewidth = 1.1) +
+  labs(x = "Predator risk", y = "Predicted probability of nesting success",
+       color = NULL) +
+  theme_minimal(base_size = 14)
+```
+
+At a given risk value, the vertical difference between the baseline curve and the risk-alone curve is the direct contrast. The difference between the risk-alone curve and the risk-and-visits curve is the indirect contrast.
+
+These curves show **scenario probabilities**. The effects are the differences between them. We have plotted bootstrap intervals for the contrasts above; these curves do not include uncertainty bands.
+
+Because the true direct effect is zero here, the baseline and risk-alone curves should be close.
+
+## 3. Two mediated pathways and one direct path
+
+Finally, suppose predator risk can change nestling mass in three ways:
+
+- it reduces **nest-visit activity**, which reduces mass in this hypothetical system;
+- it increases **parental vigilance**, which reduces mass by taking time away from feeding;
+- it reduces mass through a **direct path**, representing mechanisms outside these two mediators.
+
+The two mediators operate in parallel: neither causes the other in this example.
+
+```{mermaid}
+flowchart TD
+    X["Predator risk"] --> M1["Nest-visit activity"]
+    X --> M2["Parental vigilance"]
+    X --> Y["Nestling mass"]
+    M1 --> Y
+    M2 --> Y
+```
+
+We will return to a continuous outcome so the decomposition stays simple.
+
+### Simulate and fit the system
+
+```{r}
+set.seed(1213)
+n <- 1000
+
+predator_risk <- rnorm(n)
+nest_visits <- -1.2 * predator_risk + rnorm(n, 0, 0.7)
+vigilance <- 0.8 * predator_risk + rnorm(n, 0, 0.7)
+nestling_mass <- 20 - 0.4 * predator_risk - 1.3 * nest_visits -
+  0.9 * vigilance + rnorm(n, 0, 1)
+
+dat_two <- data.frame(predator_risk, nest_visits, vigilance, nestling_mass)
+
+mod_visits <- lm(nest_visits ~ predator_risk, data = dat_two)
+mod_vigilance <- lm(vigilance ~ predator_risk, data = dat_two)
+mod_mass <- lm(nestling_mass ~ predator_risk + nest_visits + vigilance,
+               data = dat_two)
+```
+
+### Calculate each pathway
+
+With additive linear models and parallel mediators, multiply the coefficients along each mediated pathway and then add the pathways.
+
+$$
+\text{Total} = \text{Direct} + a_1b_1 + a_2b_2
+$$
+
+```{r}
+two_path_effects <- function(d) {
+  m1 <- lm(nest_visits ~ predator_risk, data = d)
+  m2 <- lm(vigilance ~ predator_risk, data = d)
+  y <- lm(nestling_mass ~ predator_risk + nest_visits + vigilance, data = d)
+
+  direct <- unname(coef(y)["predator_risk"])
+  via_visits <- unname(coef(m1)["predator_risk"] * coef(y)["nest_visits"])
+  via_vigilance <- unname(coef(m2)["predator_risk"] * coef(y)["vigilance"])
+
+  c(Total = direct + via_visits + via_vigilance,
+    Direct = direct,
+    Via_visits = via_visits,
+    Via_vigilance = via_vigilance)
+}
+
+point_two <- two_path_effects(dat_two)
+point_two
+
+# Compare with the unadjusted total-effect model.
+coef(lm(nestling_mass ~ predator_risk, data = dat_two))["predator_risk"]
+```
+
+| Path | True effect for risk 0 → 1 |
+|---|---:|
+| Direct | −0.40 g |
+| Through nest visits | (−1.2)(−1.3) = +1.56 g |
+| Through vigilance | (0.8)(−0.9) = −0.72 g |
+| Total | −0.40 + 1.56 − 0.72 = +0.44 g |
+
+The pathways act in opposite directions. A small total effect can conceal substantial effects along individual pathways. A percentage mediated would be difficult to interpret here.
+
+### Bootstrap and plot
+
+Again, resample rows once per iteration and refit **all three models** to those same rows.
+
+```{r}
+set.seed(1415)
+boot_two <- replicate(iter, {
+  idx <- sample(seq_len(nrow(dat_two)), replace = TRUE)
+  two_path_effects(dat_two[idx, ])
+})
+
+results_two <- effect_table(point_two, boot_two)
+results_two$effect <- c("Total", "Direct", "Through visits", "Through vigilance")
+results_two
+plot_effects(results_two, "Change in nestling mass (g)")
+```
+
+For a binary outcome with two mediators, we would again use intervention predictions and average probabilities. Separate pathway contributions then require explicitly defined mediator scenarios. With interactions, a sequential decomposition can depend on which mediator is changed first. If one mediator causes the other, the DAG and pathway definitions also need to reflect that ordering.
+
+## What makes these causal estimates?
+
+The models alone do not establish the causal interpretation. In these simulations, we specified the causal system and generated independent errors. We assumed:
+
+- exchangeability for exposure–outcome, exposure–mediator, and mediator–outcome comparisons;
+- consistency and adequate support for the exposure and mediator scenarios;
+- correctly specified models;
+- no exposure-induced mediator–outcome confounder for the natural-effect decomposition.
+
+Natural effects also require assumptions linking the mediator under one exposure with outcomes under another exposure. The structural equations and independent errors used here supply those assumptions. They do not automatically hold in an observational study.
+
+The row bootstrap is appropriate here because the simulated observations are independent. With repeated observations within nests, individuals, or sites, resample the independent sampling units and preserve their observations together.
+
+**The key lesson:** decide which pathways the intervention changes, predict the corresponding outcomes, and calculate the contrast. For simple additive linear models, coefficient products give the same decomposition. For nonlinear models, work on the outcome scale you want to interpret.
+
+## Further reading
+
+- VanderWeele and Vansteelandt (2010). [Odds ratios for mediation analysis for a dichotomous outcome](https://pmc.ncbi.nlm.nih.gov/articles/PMC2998205/).
+- Valeri and VanderWeele (2013). [Mediation analysis allowing for exposure–mediator interactions and causal interpretation](https://pmc.ncbi.nlm.nih.gov/articles/PMC3659198/).

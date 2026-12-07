@@ -1,0 +1,600 @@
+---
+title: "Positivity: From Experimental Design to Local Causal Effects"
+subtitle: "A guided ecological tutorial using tables, graphs, and Gamma GLMs"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: false
+    code-copy: true
+execute:
+  warning: false
+  message: false
+  echo: true
+editor_options: 
+  chunk_output_type: console
+---
+
+::: {.callout-note title="How to use this tutorial"}
+**Estimated time:** 70–90 minutes, with an optional model-flexibility extension. Work through the questions *before* viewing the corresponding output. The simulated observations are generated within the document, so **no external data files** are needed. Only **ggplot2** is required; all other functions come with R.
+
+**Learning goals**
+
+1. Explain positivity using the logic of a controlled experiment.
+2. Use `table()`, `cut()`, and cross-tabulations to inspect exposure support for categorical and continuous variables, including *joint* confounder combinations.
+3. Diagnose good versus weak practical overlap for a *specific* exposure contrast.
+4. Distinguish an adjusted Gamma-GLM coefficient from a narrow intervention contrast expressed in outcome units.
+5. Explain why a model can return an effect estimate even when its supporting observations are sparse.
+:::
+
+# Begin as an experimentalist
+
+Suppose we ask whether **predator activity** ($X$) affects **nestling mass** ($Y$). Vegetation density ($C$) influences both predator activity and nestling mass, so our working causal diagram is:
+
+```{mermaid}
+flowchart LR
+  C["Vegetation density (C)"] --> X["Predator activity (X)"]
+  C --> Y["Nestling mass (Y)"]
+  X --> Y
+```
+
+*For the purpose of this tutorial*, assume the diagram correctly represents the important common causes of $X$ and $Y$. The scientific task is to learn whether the data support the exposure comparison we wish to make. A correct adjustment set is **necessary but not sufficient** for a credible causal estimate.
+
+## A controlled experiment: Could we compare treatments?
+
+Imagine first that we could experimentally assign **low** or **high** predator activity within two vegetation types. The numbers below represent hypothetical nest counts.
+
+```{r}
+#| label: experimental-design
+#| echo: true
+experiment_good <- matrix(
+  c(25, 25,
+    25, 25),
+  nrow = 2, byrow = TRUE,
+  dimnames = list(
+    vegetation = c("Sparse", "Dense"),
+    predator_treatment = c("Low", "High")
+  )
+)
+experiment_bad <- matrix(
+  c(50, 0,
+    0, 50),
+  nrow = 2, byrow = TRUE,
+  dimnames = dimnames(experiment_good)
+)
+
+cat("DESIGN A: both treatments in each vegetation type\n")
+print(experiment_good)
+cat("\nDESIGN B: treatment determined by vegetation\n")
+print(experiment_bad)
+```
+
+**Think before proceeding:** Which design would you choose? In Design B, if nestling mass differs between the treatments, can the study distinguish the effect of predator activity from the effect of vegetation?
+
+In **Design A**, both predator treatments occur in each vegetation type, making within-habitat comparisons possible. In **Design B**, predator treatment is perfectly determined by vegetation. There is no within-habitat treatment comparison to estimate. Making the sample larger *without changing the assignment mechanism* would not fix that fundamental lack of comparison.
+
+This is the intuition behind **positivity**. For a binary exposure $X$, each treatment condition must be possible within every relevant combination of adjustment variables in the target population:
+
+$$0 < P(X=1\mid C=c) < 1.$$
+
+The name **positivity** is literal: neither treatment probability should be zero. In an observational study, we cannot usually assign treatments, so we must ask whether the observed exposure process supplies these comparisons.
+
+::: {.callout-important title="An essential distinction"}
+A zero cell in a **finite observed sample** does **not**, by itself, prove that the corresponding population probability is zero. It may reflect sampling variation. Nevertheless, an empty or sparsely populated cell is a warning that estimation may have **poor practical support**.
+:::
+
+# Inspect categorical observations with `table()`
+
+## One categorical confounder
+
+Suppose a researcher observed predator presence across three habitats:
+
+```{r}
+#| label: categorical-table
+observed_counts <- matrix(
+  c(35, 28,
+    24, 19,
+    31,  0),
+  nrow = 3, byrow = TRUE,
+  dimnames = list(
+    habitat = c("Grassland", "Shrubland", "Forest"),
+    predators = c("Absent", "Present")
+  )
+)
+
+# Expand counts into individual observations so we can use table().
+example_cat <- as.data.frame(as.table(observed_counts))
+names(example_cat) <- c("habitat", "predators", "n")
+example_cat <- example_cat[rep(seq_len(nrow(example_cat)), example_cat$n),
+                           c("habitat", "predators")]
+row.names(example_cat) <- NULL
+
+# Counts and within-habitat proportions
+xtab <- table(example_cat$habitat, example_cat$predators)
+print(xtab)
+round(prop.table(xtab, margin = 1), 2)
+```
+
+`table()` counts the observations for each combination. `prop.table(..., margin = 1)` divides each habitat row by its total; here it describes the observed proportion of predator-present and predator-absent nests *within each habitat*. These proportions are descriptive, not proof of the true assignment probabilities.
+
+**Your turn:** Which habitats contain both predator conditions? What would be missing if you tried to estimate the effect of predator presence specifically among forest nests?
+
+## Two confounders: Why separate tables can mislead
+
+Now imagine that *both* habitat and season belong in the adjustment set. The joint observations are:
+
+```{r}
+#| label: joint-confounders
+joint_counts <- data.frame(
+  habitat = rep(c("Sparse", "Dense"), each = 2),
+  season = rep(c("Spring", "Summer"), 2),
+  absent = c(25, 0, 0, 25),
+  present = c(0, 25, 25, 0)
+)
+print(joint_counts, row.names = FALSE)
+
+# Make one row for each individual nest.
+# This is illustrative data, not an observational sample from the simulation below.
+joint_dat <- do.call(rbind, lapply(seq_len(nrow(joint_counts)), function(i) {
+  rbind(
+    data.frame(habitat = rep(joint_counts$habitat[i], joint_counts$absent[i]),
+               season = rep(joint_counts$season[i], joint_counts$absent[i]),
+               predator = rep("Absent", joint_counts$absent[i])),
+    data.frame(habitat = rep(joint_counts$habitat[i], joint_counts$present[i]),
+               season = rep(joint_counts$season[i], joint_counts$present[i]),
+               predator = rep("Present", joint_counts$present[i]))
+  )
+}))
+
+cat("\nHabitat only:\n")
+print(table(joint_dat$habitat, joint_dat$predator))
+cat("\nSeason only:\n")
+print(table(joint_dat$season, joint_dat$predator))
+cat("\nHabitat AND season:\n")
+print(ftable(joint_dat$habitat, joint_dat$season, joint_dat$predator))
+```
+
+Each separate two-way table appears beautifully balanced. But **no joint habitat–season combination contains both exposure conditions**. If habitat and season must both be adjusted for, the separate tables hide a serious positivity problem. With two categorical confounders, use `table(C1, C2, X)` or `ftable(C1, C2, X)`; in real applications, many confounders and small cell counts quickly make such tables unwieldy.
+
+**Question:** Why would adjusting for only habitat *or* only season to obtain a prettier table be inappropriate when the DAG requires both?
+
+# Move to continuous data with `cut()`
+
+Now return to the continuous-exposure question: how does predator activity affect nestling mass along a vegetation gradient?
+
+The exact probability $P(X=x\mid C=c)$ is zero for a genuinely continuous $X$. Instead, positivity concerns the **conditional support/density** of $X$ around the exposure values needed for the causal comparison, at the relevant covariate profiles. We can inspect this approximately using bins or local neighborhoods.
+
+## Generate three ecological systems
+
+We simulate three datasets, each with 600 nests. They share **the same DAG and the same true outcome model**. Only the observational mechanism generating predator activity from vegetation differs.
+
+```{r}
+#| label: simulation-setup
+if (!requireNamespace("ggplot2", quietly = TRUE)) {
+  stop("Install ggplot2 first using install.packages('ggplot2')")
+}
+library(ggplot2)
+set.seed(20261102)
+
+n_per_scenario <- 600
+scenarios <- data.frame(
+  scenario = c("Good overlap", "Limited overlap", "Near-deterministic"),
+  slope = c(0.15, 0.95, 1.65),
+  sd_x = c(1.05, 0.55, 0.13)
+)
+
+# The outcome-generating mechanism is IDENTICAL for all three scenarios:
+# log E[Y | X,C] = 3.1 - 0.16 X + 0.24 C
+# The Gamma response is positive, as expected for mass.
+dat <- do.call(rbind, lapply(seq_len(nrow(scenarios)), function(j) {
+  C <- runif(n_per_scenario, min = -1.5, max = 1.5)
+  X <- scenarios$slope[j] * C + rnorm(n_per_scenario, sd = scenarios$sd_x[j])
+  mu <- exp(3.1 - 0.16 * X + 0.24 * C)
+  Y <- rgamma(n_per_scenario, shape = 35, scale = mu / 35)
+  data.frame(
+    scenario = scenarios$scenario[j],
+    vegetation = C,
+    predator_activity = X,
+    mass = Y
+  )
+}))
+dat$scenario <- factor(dat$scenario, levels = scenarios$scenario)
+
+head(dat)
+```
+
+**Before plotting:** Which scenario should provide the broadest spread of predator activity among nests with similar vegetation? Which should provide the narrowest?
+
+```{r}
+#| label: scatter-by-scenario
+#| fig-width: 10
+#| fig-height: 3.6
+p_scatter <- ggplot(dat, aes(vegetation, predator_activity)) +
+  geom_point(alpha = 0.43, size = 1.1, color = "#2563a6") +
+  facet_wrap(~scenario, nrow = 1) +
+  labs(
+    title = "Same true predator effect; different observational overlap",
+    x = "Vegetation density (C)",
+    y = "Predator activity (X)"
+  ) +
+  theme_bw(base_size = 11)
+print(p_scatter)
+```
+
+Each panel represents a **different simulated observational system**, not an additional confounder. We inspect the datasets separately because a nest from the good-overlap system cannot fill a gap in the near-deterministic system.
+
+## Use `cut()` to make a support table
+
+`cut()` turns a numeric variable into labeled intervals. Use it to inspect what kinds of exposure values occur within comparable vegetation ranges.
+
+```{r}
+#| label: numeric-binning
+# Use ONE scenario at a time.
+d <- subset(dat, scenario == "Limited overlap")
+
+# Vegetation (rows) and predator activity (columns) in intervals.
+d$C_bin <- cut(d$vegetation,
+               breaks = seq(-1.5, 1.5, by = 0.5),
+               include.lowest = TRUE)
+d$X_bin <- cut(d$predator_activity,
+               breaks = seq(-4, 4, by = 0.5),
+               include.lowest = TRUE)
+
+print(table(d$C_bin, d$X_bin))
+```
+
+**How to read the table:** Find a vegetation row, then inspect the columns with nonzero counts. These are the predator-activity intervals represented at that approximate vegetation level. Rows with only a few occupied columns provide less opportunity for a wide exposure comparison. Re-run the chunk with `"Good overlap"` and `"Near-deterministic"` to compare systems.
+
+::: {.callout-caution title="Binning is only a diagnostic"}
+Very **wide** bins can hide lack of overlap at more precise values of $C$; very **narrow** bins can create empty cells simply because the sample is finite. Bin boundaries and widths are *inspection choices*, not definitions of positivity. Repeat the inspection using plausible alternative widths and examine the raw scatterplots alongside the tables.
+:::
+
+## Directly inspect two proposed exposure values
+
+Suppose the scientific question compares predator activity $x_0=-0.9$ with $x_1=1.0$. Within each vegetation interval, count observations whose predator activity lies within $\pm0.25$ of either value.
+
+```{r}
+#| label: local-counts
+x0 <- -0.9
+x1 <- 1.0
+neighborhood <- 0.25
+C_breaks <- seq(-1.5, 1.5, by = 0.5)
+
+count_near <- function(d, x0, x1, width, breaks_C) {
+  d$C_bin <- cut(d$vegetation, breaks = breaks_C, include.lowest = TRUE)
+  bins <- levels(d$C_bin)
+  do.call(rbind, lapply(bins, function(b) {
+    z <- d[!is.na(d$C_bin) & d$C_bin == b, ]
+    data.frame(
+      C_bin = b,
+      n_total = nrow(z),
+      near_x0 = sum(abs(z$predator_activity - x0) <= width),
+      near_x1 = sum(abs(z$predator_activity - x1) <= width)
+    )
+  }))
+}
+
+for (s in levels(dat$scenario)) {
+  cat("\n", s, "\n", sep = "")
+  d <- subset(dat, scenario == s)
+  print(count_near(d, x0, x1, neighborhood, C_breaks), row.names = FALSE)
+}
+```
+
+**Questions:** (1) For which scenarios is this *wide* $1.9$-unit contrast supported across much of the vegetation gradient? (2) Does a zero count prove a population-level zero probability? (3) What happens if you compare closer values, such as $X=-0.1$ versus $X=0.15$? Change `x0`, `x1`, and the `neighborhood` consciously, then interpret the new table.
+
+# Model coefficients and local causal effects
+
+## What exactly is the model estimating?
+
+The simulated structural mean is
+
+$$E[Y\mid do(X=x), C=c]=\exp(3.1-0.16x+0.24c).$$
+
+If conditional exchangeability given $C$, consistency, and positivity for the relevant comparison hold, its observational counterpart can identify this intervention mean. Our Gamma GLM correctly models the conditional **mean** in this simulation:
+
+$$\log E[Y\mid X,C]=\beta_0+\beta_X X+\beta_C C.$$
+
+The **true** coefficient is $\beta_X=-0.16$. On the log-mean scale, this is a constant slope. Equivalently, for a one-unit increase in $X$, the conditional mean mass is multiplied by $\exp(-0.16)\approx0.852$ (a 14.8% decrease). This is **not a difference of $-0.16$ grams**.
+
+A narrower contrast from $x$ to $x+\delta$ has a *local log-mean slope*
+
+$$\beta_{\mathrm{local}}(x,c;\delta)=
+\frac{\log\mu(x+\delta,c)-\log\mu(x,c)}{\delta}.$$
+
+For this **simple additive log-link GLM**, the expression is exactly $\beta_X$ at **every** $x$ and $c$, no matter how small $\delta$ is. **A constant fitted local slope comes from the chosen model form; it does not prove that the data support the slope at every exposure level.**
+
+The corresponding narrow causal *difference in grams*, averaged over the target sample's vegetation values, is
+
+$$\widehat\tau(x,\delta)=\frac{1}{n}\sum_{i=1}^n
+\{\widehat\mu(x+\delta,C_i)-\widehat\mu(x,C_i)\}.$$
+
+Unlike the log-scale slope, this **difference in grams changes with $x$ and the vegetation distribution**, even when $\beta_X$ is constant. This tutorial uses $\delta=0.25$ as an illustrative narrow exposure change.
+
+## Fit the adjusted GLM in each scenario
+
+```{r}
+#| label: adjusted-glms
+fits <- setNames(lapply(levels(dat$scenario), function(s) {
+  d <- subset(dat, scenario == s)
+  glm(mass ~ predator_activity + vegetation,
+      family = Gamma(link = "log"), data = d)
+}), levels(dat$scenario))
+
+beta_results <- do.call(rbind, lapply(names(fits), function(s) {
+  fit <- fits[[s]]
+  b <- coef(summary(fit))["predator_activity", ]
+  data.frame(
+    scenario = s,
+    true_beta = -0.16,
+    estimated_beta = unname(b["Estimate"]),
+    beta_SE = unname(b["Std. Error"]),
+    lower_95 = unname(b["Estimate"] - 1.96*b["Std. Error"]),
+    upper_95 = unname(b["Estimate"] + 1.96*b["Std. Error"])
+  )
+}))
+print(beta_results, row.names = FALSE, digits = 4)
+```
+
+**Interpretation:** The three true coefficients are identical, but the fitted estimates and standard errors can differ because the exposure processes differ. An adjusted coefficient may be causally interpretable under appropriate assumptions. It is **not** a way to bypass a positivity problem: when $X$ is strongly coupled to $C$, little independent exposure variation remains to estimate its slope, and a fitted coefficient can become imprecise or heavily model-dependent.
+
+```{r}
+#| label: beta-coefficient-plot
+#| fig-width: 8
+#| fig-height: 3.7
+p_beta <- ggplot(beta_results, aes(scenario, estimated_beta)) +
+  geom_hline(yintercept = -0.16, linetype = "dashed", color = "#bd4c3d") +
+  geom_errorbar(aes(ymin = lower_95, ymax = upper_95), width = 0.12) +
+  geom_point(size = 2.8, color = "#2563a6") +
+  labs(
+    title = "One adjusted beta per scenario, compared with known truth",
+    subtitle = "Dashed line: true beta = -0.16; bars: approximate 95% Wald intervals",
+    x = NULL, y = "Coefficient for X (log-mean scale)"
+  ) + theme_bw(base_size = 11)
+print(p_beta)
+```
+
+## Ask the GLM to predict narrow effects all along the range of X
+
+We now change predator activity from $x$ to $x+0.25$, repeating that comparison at many values of $x$. We compute **two different effects** from the same fitted model:
+
+- **Local log-mean slope:** divide the difference in *log predicted means* by $0.25$. This equals the fitted $\hat\beta_X$ everywhere under the simple GLM.
+- **Local effect in grams:** average the difference in *predicted masses*. This changes with baseline $x$, even without an $X\times C$ interaction.
+
+```{r}
+#| label: local-effects
+small_delta <- 0.25
+x_grid <- seq(-2.5, 2.5, by = 0.1)
+
+true_mu <- function(x, C) exp(3.1 - 0.16*x + 0.24*C)
+
+local_effects <- do.call(rbind, lapply(levels(dat$scenario), function(s) {
+  d <- subset(dat, scenario == s)
+  fit <- fits[[s]]
+  do.call(rbind, lapply(x_grid, function(x) {
+    d0 <- d
+    d1 <- d
+    d0$predator_activity <- x
+    d1$predator_activity <- x + small_delta
+    y0 <- predict(fit, newdata = d0, type = "response")
+    y1 <- predict(fit, newdata = d1, type = "response")
+    data.frame(
+      scenario = s,
+      x = x,
+      x_next = x + small_delta,
+      estimated_local_beta = mean(log(y1) - log(y0)) / small_delta,
+      true_local_beta = -0.16,
+      estimated_local_effect_g = mean(y1 - y0),
+      true_local_effect_g = mean(
+        true_mu(x + small_delta, d$vegetation) -
+        true_mu(x, d$vegetation)
+      )
+    )
+  }))
+}))
+local_effects$scenario <- factor(local_effects$scenario,
+                                 levels = scenarios$scenario)
+head(local_effects)
+```
+
+```{r}
+#| label: local-beta-plot
+#| fig-width: 9.5
+#| fig-height: 3.7
+p_local_beta <- ggplot(local_effects, aes(x, estimated_local_beta)) +
+  geom_hline(yintercept = -0.16, color = "#bd4c3d", linetype = "dashed") +
+  geom_line(linewidth = 1.1, color = "#2563a6") +
+  facet_wrap(~scenario, nrow = 1) +
+  labs(
+    title = "Estimated local log-mean slopes across predator activity",
+    subtitle = "Horizontal lines are imposed by the simple log-linear GLM, not verified at every X",
+    x = "Starting predator activity (x)",
+    y = "Local slope: log-mean change per unit X"
+  ) + theme_bw(base_size = 10)
+print(p_local_beta)
+```
+
+```{r}
+#| label: local-grams-plot
+#| fig-width: 9.5
+#| fig-height: 3.7
+p_local_grams <- ggplot(local_effects, aes(x, estimated_local_effect_g)) +
+  geom_line(linewidth = 1.1, color = "#2563a6") +
+  geom_line(aes(y = true_local_effect_g),
+            color = "#bd4c3d", linetype = "dashed", linewidth = 0.9) +
+  facet_wrap(~scenario, nrow = 1) +
+  labs(
+    title = "Local intervention contrasts in grams: X = x versus X = x + 0.25",
+    subtitle = "Blue: fitted g-computation; dashed red: known simulated truth",
+    x = "Starting predator activity (x)",
+    y = "Mean change in nestling mass (g)"
+  ) + theme_bw(base_size = 10)
+print(p_local_grams)
+```
+
+**Pause and interpret.** Why does the first plot show nearly flat lines, while the second shows curves? Does a smooth local-effect curve establish that the effects are supported by observations at each $x$?
+
+# Audit support for each local contrast
+
+A fitted GLM will gladly predict for $X=x$ and $X=x+0.25$ at vegetation values where those combinations were rarely observed. We therefore examine *practical support* independently of the fitted outcome model.
+
+## A model-based support diagnostic
+
+In **this simulation**, $X\mid C$ was generated using a normal distribution with a linear mean. We can fit `lm(X ~ C)` to estimate that conditional distribution, then check whether **both** endpoints of the local contrast are within **two estimated conditional standard deviations** of the expected $X$ for each target nest's vegetation level.
+
+This is a **heuristic**, not a formal statistical positivity test, and the `2 SD` cutoff is arbitrary. With real data, examine plots and sensitivity to modeling assumptions as well; a normal model has strictly positive density everywhere and cannot prove positivity.
+
+```{r}
+#| label: local-support
+support_rows <- do.call(rbind, lapply(levels(dat$scenario), function(s) {
+  d <- subset(dat, scenario == s)
+  exposure_fit <- lm(predator_activity ~ vegetation, data = d)
+  mu_x <- predict(exposure_fit, newdata = d)
+  sd_x <- sigma(exposure_fit)
+
+  do.call(rbind, lapply(x_grid, function(x) {
+    z0 <- abs(x - mu_x) / sd_x
+    z1 <- abs(x + small_delta - mu_x) / sd_x
+    data.frame(
+      scenario = s,
+      x = x,
+      supported_fraction = mean(z0 <= 2 & z1 <= 2)
+    )
+  }))
+}))
+support_rows$scenario <- factor(support_rows$scenario,
+                                levels = scenarios$scenario)
+
+p_support <- ggplot(support_rows, aes(x, supported_fraction)) +
+  geom_line(linewidth = 1.0, color = "#16836b") +
+  facet_wrap(~scenario, nrow = 1) +
+  coord_cartesian(ylim = c(0, 1)) +
+  labs(
+    title = "Where is the narrow contrast X = x versus X = x + 0.25 supported?",
+    subtitle = "Heuristic: both endpoints within 2 estimated SD of X | C",
+    x = "Starting predator activity (x)",
+    y = "Fraction of target nests with local support"
+  ) + theme_bw(base_size = 10)
+print(p_support)
+```
+
+**Important:** This fraction summarizes a particular diagnostic across the sampled vegetation distribution. It is **not** a propensity score, not a causal effect, and not the mathematical probability of an exact continuous exposure level. It also does **not** guarantee sufficient observations for precise estimation, especially in the near-deterministic scenario.
+
+## Read the effect and support plots together
+
+```{r}
+#| label: inspect-support-table
+# Combine estimates with support for easy inspection.
+combined <- merge(local_effects, support_rows,
+                  by = c("scenario", "x"), sort = FALSE)
+
+# Illustrative intervention start values; choose any values in x_grid.
+selected_x <- c(-1.5, -0.5, 0.5, 1.5)
+show_rows <- combined[round(combined$x, 2) %in% selected_x,
+                      c("scenario", "x", "x_next", "estimated_local_beta",
+                        "estimated_local_effect_g", "supported_fraction")]
+print(show_rows[order(show_rows$scenario, show_rows$x), ],
+      row.names = FALSE, digits = 3)
+```
+
+The key is to ask **two questions together**:
+
+1. *What does the adjusted GLM predict for the local contrast?*
+2. *How much of our target population has relevant exposure support for both endpoints?*
+
+A neat estimate is not the same as an empirically well-supported estimate. Conversely, a low heuristic support fraction does not mathematically prove bias; it alerts us to where identification and precision depend more heavily on assumptions and extrapolation.
+
+## What if we had asked for the wide contrast?
+
+Return to $X=-0.9$ versus $X=1.0$. Because the local-support calculation uses only a `0.25` change, it cannot automatically justify a `1.9`-unit comparison. Check the wider contrast with the same diagnostic:
+
+```{r}
+#| label: wide-versus-narrow
+compare_support <- function(d, x0, x1) {
+  exposure_fit <- lm(predator_activity ~ vegetation, data = d)
+  mu_x <- predict(exposure_fit, newdata = d)
+  sd_x <- sigma(exposure_fit)
+  mean(abs(x0 - mu_x) <= 2*sd_x & abs(x1 - mu_x) <= 2*sd_x)
+}
+
+comparison <- do.call(rbind, lapply(levels(dat$scenario), function(s) {
+  d <- subset(dat, scenario == s)
+  data.frame(
+    scenario = s,
+    narrow_x0_to_x1 = compare_support(d, -0.1, 0.15),
+    wide_x0_to_x1 = compare_support(d, -0.9, 1.0)
+  )
+}))
+print(comparison, row.names = FALSE, digits = 3)
+```
+
+**Question:** Does narrowing the intervention contrast necessarily make it supported for *every* vegetation density? Why or why not?
+
+# Optional: Let the local slope vary with X
+
+The constant local $\beta$ from the preceding section is a property of the simple model, not a fact discovered independently at each exposure value. To see what happens when the model **allows** curvature, fit a Gamma GLM with a flexible spline for predator activity (using `splines`, included with R).
+
+We deliberately do **not** change the true data-generating mechanism: its actual log-mean slope remains $-0.16$ at every $X$. Any apparent bends in the spline's fitted local slope are therefore estimation or modeling artifacts in this teaching example, potentially amplified in poorly supported regions.
+
+```{r}
+#| label: flexible-model
+flex_local <- do.call(rbind, lapply(levels(dat$scenario), function(s) {
+  d <- subset(dat, scenario == s)
+  flex_fit <- glm(
+    mass ~ splines::ns(predator_activity, df = 4) + vegetation,
+    family = Gamma(link = "log"), data = d
+  )
+
+  do.call(rbind, lapply(x_grid, function(x) {
+    d0 <- d; d0$predator_activity <- x
+    d1 <- d; d1$predator_activity <- x + small_delta
+    eta0 <- predict(flex_fit, newdata = d0, type = "link")
+    eta1 <- predict(flex_fit, newdata = d1, type = "link")
+    data.frame(
+      scenario = s, x = x,
+      flexible_local_beta = mean(eta1 - eta0) / small_delta
+    )
+  }))
+}))
+flex_local$scenario <- factor(flex_local$scenario, levels = scenarios$scenario)
+
+p_flex <- ggplot(flex_local, aes(x, flexible_local_beta)) +
+  geom_hline(yintercept = -0.16, color = "#bd4c3d", linetype = "dashed") +
+  geom_line(color = "#7c5ba7", linewidth = 1.1) +
+  facet_wrap(~scenario, nrow = 1) +
+  labs(
+    title = "Flexible Gamma GLM: fitted local log-mean slopes",
+    subtitle = "Dashed: true constant slope; flexible curves need not be correct",
+    x = "Starting predator activity (x)",
+    y = "Estimated local log-mean slope"
+  ) + theme_bw(base_size = 10)
+print(p_flex)
+```
+
+**Questions:** If the flexible curve bends, have we discovered real effect modification or nonlinearity? How might the observed exposure range and weak support contribute to apparent curvature? Compare this plot with `p_support` before claiming that a changing slope is ecological evidence.
+
+::: {.callout-tip title="Instructor note: why retain both model types?" collapse="true"}
+The simple GLM identifies **one parameter** $\beta_X$ by imposing a log-linear effect. Evaluating it at many $x$ values is *not* estimating many independent coefficients. The spline GLM instead estimates a function of $X$ and permits the local log slope to vary; narrow finite differences of predicted link-scale means approximate that function's slope. Neither approach guarantees causal identification without exchangeability, consistency, appropriate positivity, and defensible outcome modeling. The examples intentionally retain a correctly specified simple model so students can see how reassuring-looking estimates coexist with limited empirical support.
+:::
+
+# Apply the audit to your own data
+
+A short workflow works for a student project or a published ecological dataset:
+
+1. **State a causal contrast.** Which exposure levels or change in $X$ do you want to compare, in which target population?
+2. **Use a DAG to choose an adjustment set.** Do not replace a necessary confounder simply because another variable yields prettier overlap.
+3. **If $X$ and $C$ are categorical:** use `table(C, X)`. For two confounders, use `ftable(C1, C2, X)`.
+4. **If variables are continuous:** plot $X$ against $C$; inspect `cut()`-based tables and local neighborhoods near the proposed values. With multiple covariates, consider their **joint profiles**, not one variable at a time.
+5. **Check practical support.** Does the dataset contain useful contrasts at comparable covariate values? Do a few observations carry most of the comparison?
+6. **Interpret the model within its support.** Separate conditional slopes (link scale), local intervention contrasts (outcome scale), and broad population-level contrasts. A fitted effect never substitutes for checking support.
+
+## Final reasoning challenge
+
+Write three to five sentences addressing this question:
+
+> Your correctly adjusted Gamma GLM estimates a predator-activity coefficient of $-0.16$, but the observational scatterplot shows that predator activity is almost entirely predicted by vegetation. A colleague argues that because the fitted coefficient is close to the simulated truth, the study has demonstrated the effect of changing predator activity from $-0.9$ to $1.0$ throughout the vegetation gradient. Do you agree? Explain what the coefficient represents, what the scatterplot tells you about support, and what narrower causal question might be more defensible.
+
+::: {.callout-note title="Take-home message"}
+**Positivity is the observational analogue of a basic experimental-design requirement:** among units with comparable values of the needed adjustment variables, the exposure conditions for your intended comparison must be possible. For continuous exposures, practical support must be examined **locally and with respect to the chosen contrast**. Even a well-fitting regression model, a plausible $\hat\beta_X$, and a smooth g-computation curve cannot manufacture comparisons that the data never adequately represented.
+:::

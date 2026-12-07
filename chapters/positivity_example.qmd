@@ -1,0 +1,325 @@
+---
+title: "positivity_example"
+format: html
+editor_options: 
+  chunk_output_type: console
+---
+
+
+    
+# POSITIVITY IN ECOLOGICAL G-COMPUTATION
+# Self-contained teaching demonstration: no input files required.
+# Dependency: ggplot2 (install.packages('ggplot2') if needed)
+# Run the entire script in RStudio; plots appear in the Plots pane.
+```{r}
+
+
+if (!requireNamespace('ggplot2', quietly = TRUE)) {
+  stop("Install ggplot2 first: install.packages('ggplot2')")
+}
+library(ggplot2)
+set.seed(20261102)
+
+# 1. Generate data ----------------------------------------------------------
+# Same causal structure in all scenarios: C -> X, C -> Y, X -> Y.
+# Same true outcome model; only the X | C distribution changes.
+n_per_scenario <- 600
+x0 <- -0.9
+x1 <- 1.0
+x_neighborhood <- 0.25
+scenarios <- data.frame(
+  scenario = c('Good overlap', 'Limited overlap', 'Near-deterministic'),
+  slope = c(0.15, 0.95, 1.65),
+  sd_x = c(1.05, 0.55, 0.13)
+)
+
+dat <- do.call(rbind, lapply(seq_len(nrow(scenarios)), function(j) {
+  C <- runif(n_per_scenario, min = -1.5, max = 1.5)
+  X <- scenarios$slope[j] * C + rnorm(n_per_scenario, sd = scenarios$sd_x[j])
+  # Structural outcome model: identical in all three systems.
+  mu <- exp(3.1 - 0.16 * X + 0.24 * C)
+  Y <- rgamma(n_per_scenario, shape = 35, scale = mu / 35)
+  data.frame(scenario = scenarios$scenario[j], vegetation = C,
+             predator_activity = X, mass = Y)
+}))
+dat$scenario <- factor(dat$scenario, levels = scenarios$scenario)
+cat('\nSIMULATED DATA: first six observations\n')
+print(head(dat))
+
+# 2. Plot observed X versus C ----------------------------------------------
+p1 <- ggplot(dat, aes(vegetation, predator_activity)) +
+  geom_point(alpha = 0.4, size = 1.1, color = '#2563a6') +
+  geom_hline(yintercept = x0, linetype = 'dashed', color = '#bd4c3d') +
+  geom_hline(yintercept = x1, linetype = 'dashed', color = '#16836b') +
+  facet_wrap(~scenario, nrow = 1) +
+  labs(title = 'Same causal effect, different exposure overlap',
+       subtitle = 'Dashed lines show interventions X = -0.9 and X = 1.0',
+       x = 'Vegetation density (C)', y = 'Predator activity (X)') +
+  theme_bw(base_size = 12)
+print(p1)
+
+# 3. Count observations near each intervention within C bins ---------------
+breaks_C <- seq(-1.5, 1.5, by = 0.5)
+dat$C_bin <- cut(dat$vegetation, breaks = breaks_C, include.lowest = TRUE)
+count_rows <- do.call(rbind, lapply(levels(dat$scenario), function(s) {
+  d <- dat[dat$scenario == s, ]
+  do.call(rbind, lapply(levels(dat$C_bin), function(b) {
+    z <- d[!is.na(d$C_bin) & d$C_bin == b, ]
+    data.frame(scenario = s, C_bin = b,
+               intervention = c('X = -0.9', 'X = 1.0'),
+               n_near = c(sum(abs(z$predator_activity - x0) <= x_neighborhood),
+                          sum(abs(z$predator_activity - x1) <= x_neighborhood)),
+               n_in_bin = nrow(z))
+  }))
+}))
+count_rows$scenario <- factor(count_rows$scenario, levels = scenarios$scenario)
+count_rows$C_bin <- factor(count_rows$C_bin, levels = levels(dat$C_bin))
+cat('\nCOUNTS WITHIN +/- 0.25 OF EACH INTERVENTION\n')
+print(count_rows, row.names = FALSE)
+
+p2 <- ggplot(count_rows, aes(C_bin, n_near, fill = intervention)) +
+  geom_col(position = 'dodge') +
+  facet_wrap(~scenario, ncol = 1) +
+  scale_fill_manual(values = c('X = -0.9' = '#bd4c3d', 'X = 1.0' = '#16836b')) +
+  labs(title = 'How many observations support each intervention?',
+       subtitle = 'Local counts depend on chosen bin width and X tolerance',
+       x = 'Vegetation density interval', y = 'Observations near intervention') +
+  theme_bw(base_size = 11) +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+print(p2)
+
+# 4. Conditional exposure density f(X = x | C = c) --------------------------
+# This is a diagnostic based on an assumed normal exposure distribution.
+# A normal model has positive density everywhere, so it cannot prove positivity.
+support <- do.call(rbind, lapply(levels(dat$scenario), function(s) {
+  d <- dat[dat$scenario == s, ]
+  exposure_fit <- lm(predator_activity ~ vegetation, data = d)
+  grid <- data.frame(vegetation = seq(-1.5, 1.5, length.out = 200))
+  mu_x <- predict(exposure_fit, newdata = grid)
+  rbind(
+    data.frame(scenario = s, vegetation = grid$vegetation,
+               intervention = 'X = -0.9', density = dnorm(x0, mu_x, sigma(exposure_fit))),
+    data.frame(scenario = s, vegetation = grid$vegetation,
+               intervention = 'X = 1.0', density = dnorm(x1, mu_x, sigma(exposure_fit)))
+  )
+}))
+support$scenario <- factor(support$scenario, levels = scenarios$scenario)
+
+
+
+dat$scenario <- factor(dat$scenario, levels = scenarios$scenario)
+cat('\nSIMULATED DATA: first six observations\n')
+print(head(dat))
+
+# 2. Plot observed X versus C ----------------------------------------------
+p1 <- ggplot(dat, aes(vegetation, predator_activity)) +
+  geom_point(alpha = 0.4, size = 1.1, color = '#2563a6') +
+  geom_hline(yintercept = x0, linetype = 'dashed', color = '#bd4c3d') +
+  geom_hline(yintercept = x1, linetype = 'dashed', color = '#16836b') +
+  facet_wrap(~scenario, nrow = 1) +
+  labs(title = 'Same causal effect, different exposure overlap',
+       subtitle = 'Dashed lines show interventions X = -0.9 and X = 1.0',
+       x = 'Vegetation density (C)', y = 'Predator activity (X)') +
+  theme_bw(base_size = 12)
+print(p1)
+
+# 3. Count observations near each intervention within C bins ---------------
+breaks_C <- seq(-1.5, 1.5, by = 0.5)
+dat$C_bin <- cut(dat$vegetation, breaks = breaks_C, include.lowest = TRUE)
+count_rows <- do.call(rbind, lapply(levels(dat$scenario), function(s) {
+  d <- dat[dat$scenario == s, ]
+  do.call(rbind, lapply(levels(dat$C_bin), function(b) {
+    z <- d[!is.na(d$C_bin) & d$C_bin == b, ]
+    data.frame(scenario = s, C_bin = b,
+               intervention = c('X = -0.9', 'X = 1.0'),
+               n_near = c(sum(abs(z$predator_activity - x0) <= x_neighborhood),
+                          sum(abs(z$predator_activity - x1) <= x_neighborhood)),
+               n_in_bin = nrow(z))
+  }))
+}))
+count_rows$scenario <- factor(count_rows$scenario, levels = scenarios$scenario)
+count_rows$C_bin <- factor(count_rows$C_bin, levels = levels(dat$C_bin))
+cat('\nCOUNTS WITHIN +/- 0.25 OF EACH INTERVENTION\n')
+print(count_rows, row.names = FALSE)
+
+p2 <- ggplot(count_rows, aes(C_bin, n_near, fill = intervention)) +
+  geom_col(position = 'dodge') +
+  facet_wrap(~scenario, ncol = 1) +
+  scale_fill_manual(values = c('X = -0.9' = '#bd4c3d', 'X = 1.0' = '#16836b')) +
+  labs(title = 'How many observations support each intervention?',
+       subtitle = 'Local counts depend on chosen bin width and X tolerance',
+       x = 'Vegetation density interval', y = 'Observations near intervention') +
+  theme_bw(base_size = 11) +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+print(p2)
+
+# 4. Conditional exposure density f(X = x | C = c) --------------------------
+# This is a diagnostic based on an assumed normal exposure distribution.
+# A normal model has positive density everywhere, so it cannot prove positivity.
+support <- do.call(rbind, lapply(levels(dat$scenario), function(s) {
+  d <- dat[dat$scenario == s, ]
+  exposure_fit <- lm(predator_activity ~ vegetation, data = d)
+  grid <- data.frame(vegetation = seq(-1.5, 1.5, length.out = 200))
+  mu_x <- predict(exposure_fit, newdata = grid)
+  rbind(
+    data.frame(scenario = s, vegetation = grid$vegetation,
+               intervention = 'X = -0.9', density = dnorm(x0, mu_x, sigma(exposure_fit))),
+    data.frame(scenario = s, vegetation = grid$vegetation,
+               intervention = 'X = 1.0', density = dnorm(x1, mu_x, sigma(exposure_fit)))
+  )
+}))
+support$scenario <- factor(support$scenario, levels = scenarios$scenario)
+p3 <- ggplot(support, aes(vegetation, pmax(density, 1e-12), color = intervention)) +
+  geom_line(linewidth = 0.9) +
+  facet_wrap(~scenario, ncol = 1) +
+  scale_y_log10() +
+  scale_color_manual(values = c('X = -0.9' = '#bd4c3d', 'X = 1.0' = '#16836b')) +
+  labs(title = 'Conditional exposure density at the interventions',
+       subtitle = 'Very low density suggests weak practical support; not a formal positivity test',
+       x = 'Vegetation density (C)', y = 'Estimated conditional density (log scale)') +
+  theme_bw(base_size = 11)
+print(p3)
+
+# 5. G-computation: estimate and compare with known true effects ------------
+# Note: the outcome model is correctly specified by construction.
+# Even poor support can yield plausible estimates in this idealized example;
+# that is NOT evidence that positivity problems are harmless in real studies.
+results <- do.call(rbind, lapply(levels(dat$scenario), function(s) {
+  d <- dat[dat$scenario == s, ]
+  fit <- glm(mass ~ predator_activity + vegetation,
+             family = Gamma(link = 'log'), data = d)
+  d0 <- d; d0$predator_activity <- x0
+  d1 <- d; d1$predator_activity <- x1
+  estimated_contrasts <- predict(fit, newdata = d1, type = 'response') -
+                         predict(fit, newdata = d0, type = 'response')
+  # The true contrast can be calculated because WE simulated the structural model.
+  true_contrasts <- exp(3.1 - 0.16 * x1 + 0.24 * d$vegetation) -
+                    exp(3.1 - 0.16 * x0 + 0.24 * d$vegetation)
+  data.frame(scenario = s, estimated_ATE_g = mean(estimated_contrasts),
+             true_ATE_g = mean(true_contrasts))
+}))
+cat('\nG-COMPUTATION RESULTS (GRAMS)\n')
+print(results, row.names = FALSE)
+
+p4 <- ggplot(results, aes(scenario, estimated_ATE_g)) +
+  geom_point(size = 3, color = '#2563a6') +
+  geom_point(aes(y = true_ATE_g), shape = 4, size = 3, stroke = 1.2,
+             color = '#bd4c3d') +
+  labs(title = 'Estimated versus true ATE',
+       subtitle = 'Blue dot: g-computation estimate; red cross: known simulated truth',
+       x = NULL, y = 'ATE: change in nestling mass (g)') +
+  theme_bw(base_size = 12)
+print(p4)
+```
+
+
+
+
+
+
+
+
+
+
+
+
+# 5. Compare regression coefficients with g-computation -----------
+
+
+
+```{r}
+results <- do.call(rbind, lapply(levels(dat$scenario), function(s) {
+
+  d <- dat[dat$scenario == s, ]
+
+  # Adjusted outcome model
+  fit <- glm(
+    mass ~ predator_activity + vegetation,
+    family = Gamma(link = "log"),
+    data = d
+  )
+
+  # Unadjusted model (ignores confounding by vegetation)
+  naive_fit <- glm(
+    mass ~ predator_activity,
+    family = Gamma(link = "log"),
+    data = d
+  )
+
+  # Regression coefficients
+  beta_adjusted <- unname(coef(fit)["predator_activity"])
+  beta_naive <- unname(coef(naive_fit)["predator_activity"])
+
+  # Standard error and approximate 95% Wald CI
+  beta_se <- sqrt(
+    vcov(fit)["predator_activity", "predator_activity"]
+  )
+
+  beta_low <- beta_adjusted - 1.96 * beta_se
+  beta_high <- beta_adjusted + 1.96 * beta_se
+
+  # G-computation for x0 and x1
+  d0 <- d
+  d1 <- d
+
+  d0$predator_activity <- x0
+  d1$predator_activity <- x1
+
+  y0_hat <- predict(fit, newdata = d0, type = "response")
+  y1_hat <- predict(fit, newdata = d1, type = "response")
+
+  estimated_ATE <- mean(y1_hat - y0_hat)
+
+  # True ATE for the simulated vegetation distribution
+  true_y0 <- exp(3.1 - 0.16 * x0 + 0.24 * d$vegetation)
+  true_y1 <- exp(3.1 - 0.16 * x1 + 0.24 * d$vegetation)
+
+  true_ATE <- mean(true_y1 - true_y0)
+
+  data.frame(
+    scenario = s,
+    true_beta = -0.16,
+    adjusted_beta = beta_adjusted,
+    unadjusted_beta = beta_naive,
+    beta_low = beta_low,
+    beta_high = beta_high,
+    estimated_ratio = exp(beta_adjusted * (x1 - x0)),
+    true_ratio = exp(-0.16 * (x1 - x0)),
+    estimated_ATE_g = estimated_ATE,
+    true_ATE_g = true_ATE
+  )
+}))
+
+cat("\nBETA COEFFICIENTS AND G-COMPUTATION RESULTS\n")
+print(results, row.names = FALSE, digits = 4)
+
+```
+
+
+
+```{r}
+
+
+p5 <- ggplot(results, aes(scenario, adjusted_beta)) +
+  geom_hline(
+    yintercept = -0.16,
+    linetype = "dashed",
+    color = "#bd4c3d"
+  ) +
+  geom_errorbar(
+    aes(ymin = beta_low, ymax = beta_high),
+    width = 0.15
+  ) +
+  geom_point(size = 3, color = "#2563a6") +
+  labs(
+    title = "Estimated versus true regression coefficient",
+    subtitle = "Dashed line: true beta = -0.16",
+    x = NULL,
+    y = "Adjusted beta for predator activity (log scale)"
+  ) +
+  theme_bw(base_size = 12)
+
+print(p5)
+
+
+```

@@ -70,15 +70,9 @@ book:
         - chapters/direct_indirect_effects_SUB.qmd
         - chapters/multiple_mediators_parent_sets_WORK2.qmd
 
-    - part: "Part V: Inference and Reporting"
-      #chapters:
-        #- chapters/06_inference_to_proposition.qmd       # NEW
-        #- chapters/06_estimand_aware_workflow.qmd        # NEW
-
     - part: "Final Report"
-      #chapters:
-              #- chapters/final_report.qmd
-        #- chapters/final_report_overview.qmd
+      chapters:
+        - chapters/final_report_overview.qmd
 
 execute:
   freeze: auto

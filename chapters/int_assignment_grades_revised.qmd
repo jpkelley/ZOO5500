@@ -105,251 +105,45 @@ Connect the causal architecture of your project to the data you actually have. T
 :::
 
 
-::: {.callout-note title="**Causal + Estimation Plan (Week 9; due 30-Oct)**" icon="false" collapse="true"}
-**Purpose:**\
-Show that your scientific question, causal assumptions, estimand, identification strategy, and statistical estimation strategy fit together. This is the major analysis-planning milestone for the project: the goal is to make explicit the chain from the causal question to the procedure that will produce the estimate.
-
-### What to include
-
--   **Your current DAG**
-    -   Include the variables and causal relationships needed to represent the system relevant to your focal estimand
-    -   Keep the graph focused: not every ecological process in the ecological universe belongs in your DAG
--   **Primary estimand**
-    -   Restate or refine the estimand from your Week 2 note
--   **Causal assumptions and roles**
-    -   Briefly explain the most important arrows and assumptions
-    -   Identify important exposures, outcomes, confounders, mediators, colliders, or other variables relevant to the focal effect
--   **Identification argument**
-    -   Explain why the focal effect is identifiable—or why it may not be
-    -   Identify the adjustment strategy implied by the DAG
-    -   Explain why key variables should or should not be conditioned on
--   **Proposed statistical estimator/model**
-    -   Name the statistical model(s) or estimator you currently plan to use (e.g., GLM, GLMM, GAM, GAMM, or another appropriate approach)
-    -   Give the proposed model structure or formula when possible
-    -   Identify family/link, random effects, smooths, correlation structures, or other important components where relevant
--   **From fitted model to causal estimate**
-    -   Explain how the fitted statistical model(s) will be used to estimate your focal estimand
-    -   Where appropriate, describe the prediction, standardization, or g-computation step needed to obtain the causal contrast
--   **Major threats and limitations**
-    -   Identify important unmeasured variables, measurement limitations, positivity/support problems, or assumptions that could threaten the interpretation
-
-### Submission format
-
--   Word or Quarto page
--   Include a legible DAG plus concise text connecting identification to estimation
--   The goal is not a giant causal encyclopedia; emphasize decisions that matter for your focal estimand
--   Include the final Evaluation Table (i.e. rubric-tested) output from JackalopeGPT
-
-### “Good” looks like
-
--   The estimand, DAG, identification argument, statistical model, and estimation procedure tell the same causal story
--   Adjustment decisions follow from causal reasoning rather than variable screening or AIC
--   The proposed model reflects the outcome, dependence structure, and plausible functional relationships in the data
--   You can explain how model predictions or other estimator outputs become the causal effect you claim to estimate
-:::
-
-::: {.callout-note title="**Working Analysis Checkpoint (Week 10; due 06-Nov)**" icon="false" collapse="true"}
-**Purpose:**\
-Implement the Week 9 plan early enough to catch problems while there is still time to fix them. This is a lightweight implementation checkpoint rather than another major written assignment. You are allowed to make careful changes that are consistent with the established causal reasoning, data structure, and model diagnostics.
-
-### What to include
-
--   **A runnable current analysis**
-    -   Implement the primary statistical model(s) or estimator described in your plan
-    -   Include enough code and output to show that the analysis is reproducible
--   **Key diagnostics/checks**
-    -   Use a small number of checks that tell you whether the estimator is behaving reasonably
-    -   Flag convergence problems, residual structure, poor support, or other concerns
--   **Preliminary causal estimate, where ready**
-    -   Generate a preliminary focal estimate using prediction, standardization/g-computation, or another appropriate procedure
-    -   If the analysis is not ready for an estimate, identify exactly what is interfering with estimation
--   **Very short status note**
-    -   What currently works?
-    -   What remains uncertain, broken, or incomplete?
-    -   What is the next change or analysis step you need to make?
-
-### Submission format
-
--   RProj folder complete with Quarto (preferred) and the data/code needed to reproduce the current analysis
--   Keep the written status note brief; most of this checkpoint will be developed through in-class analysis and consultation
--   Keep diagnostics selective and interpretable
-
-### “Good” looks like
-
--   A runnable analysis that follows from the causal and estimation plan
--   Diagnostics are used to learn about problems rather than simply certify the model
--   The connection between fitted model(s) and the focal causal estimate is explicit where possible
--   Remaining problems are clearly identified rather than hidden
-:::
-
-::: {.callout-note title="**Estimate + Inference Checkpoint (Week 11; due 13-Nov)**" icon="false" collapse="true"}
-**Purpose:**\
-Align the estimand, numerical estimate, uncertainty, and scientific claim. This is where you demonstrate that the quantity produced by your analysis actually supports the statement you set out to make.
-
-### What to include
-
--   **Primary estimate(s)**
-    -   Report the focal effect on a scientifically interpretable scale (no weird ratios that take 10 minutes to decipher)
-    -   Use contrasts, standardized/g-computed estimates, predictions, or other summaries appropriate to your estimand
--   **Uncertainty**
-    -   Provide confidence intervals, credible intervals, simulation-based uncertainty, or another appropriate summary
-    -   Explain what the uncertainty represents
--   **Diagnostics and sensitivity**
-    -   Include the checks most relevant to trusting the estimate
-    -   Add a lightweight sensitivity/robustness check where useful
--   **Exact supported claim**
-    -   Write the scientific claim that you think follows from the estimate
-    -   Make the population, comparison, direction, magnitude, or conditions explicit when appropriate
--   **Assumptions and limitations**
-    -   Identify the assumptions most important to the causal interpretation
-    -   Explain the major remaining limitations
--   **What cannot be inferred**
-    -   State at least one tempting interpretation that the analysis does *not* support
-
-### Submission format
-
--   Approximately 1–2 pages plus the minimum figures/tables needed to show the estimate and uncertainty
--   Word or Quarto
--   Include the final Evaluation Table (i.e. rubric-tested) output from JackalopeGPT
-
-### “Good” looks like
-
--   The reported estimate corresponds to the stated estimand
--   Uncertainty is visible and interpreted rather than treated as decoration
--   The scientific claim does not outrun the identification assumptions or data
--   You can distinguish what the analysis supports from what remains unknown
-:::
-
-::: {.callout-note title="**Interpretation / Peer-Audit Memo (Week 12; due 20-Nov)**" icon="false" collapse="true"}
-**Purpose:**\
-Turn peer critique into concrete revision. Rather than producing another long interpretation assignment, this short memo asks you to identify the most important problems revealed by the audit and explain what you will do about each of them.
-
-### What to include
-
-Respond to **three issues** identified through peer review:
-
--   **One causal issue**
-    -   e.g., DAG structure, identification, adjustment, causal language, or an important assumption
--   **One statistical issue**
-    -   e.g., model specification, diagnostics, uncertainty, functional form, dependence, or estimation
--   **One communication issue**
-    -   e.g., figure/table clarity, terminology, organization, or a claim that is difficult to interpret
-
-For each issue:
-
--   Briefly describe the concern
--   State whether you agree that it requires revision
--   Explain the change you will make—or justify why you will not make one
--   Note any consequence for the estimand, estimator, estimate, or inference
-
-### Submission format
-
--   Short memo (Word format is fine); approximately 1 page is usually enough
--   A simple three-part structure is encouraged: **causal → statistical → communication**
--   Include the final Evaluation Table (i.e. rubric-tested) output from JackalopeGPT
-
-### “Good” looks like
-
--   Peer feedback is evaluated thoughtfully; do not simply accept all revisions.
--   Planned revisions are very specific and actionable
--   You recognize when one change propagates through other parts of the causal workflow
--   The memo makes the next stage of revision obvious
-:::
-
-::: {.callout-note title="**Integrated Analysis Draft (Week 14; due 04-Dec)**" icon="false" collapse="true"}
-**Purpose:**\
-Assemble the major pieces of the project into one coherent analytical narrative. (This should be easy.) This is the concrete object used for your final report: it should be complete but still considered a draft.
-
-### What to include
-
-Your draft should make the following chain easy to follow:
-
--   **Scientific question and hypothesis**
-    -   Briefly establish the broader proposition and focal hypothesis(es)
--   **Prediction and estimand**
-    -   State the focal prediction and exactly what effect you set out to estimate
--   **DAG and causal assumptions**
-    -   Include the current causal diagram and the assumptions most important to the analysis
--   **Identification**
-    -   Explain the adjustment/identification strategy
--   **Data and estimator**
-    -   Connect measured variables and sampling structure to the estimator
-    -   Describe the final or near-final statistical specification
--   **Estimate and uncertainty**
-    -   Present the focal effect estimate(s), uncertainty, and key diagnostics
--   **Inference**
-    -   State the scientific interpretation supported by the analysis
-    -   Identify major limitations and what cannot be concluded
--   **Figures and tables**
-    -   Include the key visual or tabular results needed to understand the analysis
-
-### Submission format
-
--   Word or Quarto render (HTML preferred)
--   This does *not* have to look like a conventional journal manuscript; organization around the causal workflow is encouraged
--   Figures and tables should be legible, captioned, and referenced in the text
--   Include the final Evaluation Table (i.e. rubric-tested) output from JackalopeGPT
-
-### “Good” looks like
-
--   A reader can trace the logic from scientific question to inference without reconstructing it from scattered pieces
--   Terminology and target effects remain consistent throughout
--   Figures and tables support the main argument rather than simply display output
--   Remaining weaknesses are limited enough that focused revision can produce the final report
-:::
-
 ::: {.callout-note title="**Final Report (Week 15; due 11-Dec)**" icon="false" collapse="true"}
 **Purpose:**\
-Demonstrate the complete estimand-aware workflow developed throughout the course. The goal is not to produce a giant everything-you-have-ever-done document or to force every project into a conventional manuscript structure. The goal is a coherent, defensible analysis in which the scientific question, causal assumptions, statistical estimation, and inference all line up.
 
-### What to include
+The purpose of your Final Report is to document the progress you have made in thinking about and working with your own research questions and data over the course of this semester. Given that each of you is at a different stage in your research, I am intentionally leaving the format and content of this report relatively flexible. As you know, I eliminated all assignments between the Data Readiness Assignment and this Final Report. You are not expected to incorporate those assignments' originally intended components into this report.
 
-Your final report should integrate:
+**I would like you to write up what you have now.** I do not expect you to complete an analysis, resolve outstanding analytical problems, or make substantial additional progress on your research before the end of the semester. This assignment **should not be a source of additional stress** during the last few days of the term.
 
--   **Hypothesis, and prediction**
-    -   Establish the scientific logic leading to the analysis
--   **Primary estimand**
-    -   State clearly what causal or statistical effect you sought to estimate
--   **DAG and causal assumptions**
-    -   Present the causal structure relevant to the focal estimand
-    -   Explain the assumptions that matter most
--   **Identification**
-    -   Explain why the focal effect is—or is not—identifiable under those assumptions
-    -   State the adjustment strategy or other identification logic
--   **Data and measurement**
-    -   Describe the data, sampling structure, and important measurement limitations
--   **Estimator**
-    -   Explain the statistical machinery used to estimate the target effect
-    -   Include important diagnostics and justification
--   **Estimate and uncertainty**
-    -   Present the focal estimate(s) on an interpretable scale
-    -   Make uncertainty explicit
--   **Inference and limitations**
-    -   State the scientific conclusion supported by the analysis
-    -   Distinguish that conclusion from claims the analysis cannot support
-    -   Identify the assumptions or limitations that matter most
--   **Key figures and tables**
-    -   Include only those that materially help communicate the analysis
+Depending on where you are in your research, your report might include:
 
-### Submission format
+- A completed or preliminary analysis of your data.
+- A description of problems you encountered, what you learned from them, and how you have revised (or intend to revise) your analytical approach.
+- A revised conceptual or causal model of your system.
+- A plan for transitioning from your previous analytical approach to one that incorporates the concepts we have worked on this semester.
+- Some combination of the above.
 
--   Quarto render (HTML or PDF preferred)
--   Organize the report so the causal and inferential logic is easy to follow
--   Keep the report focused on the *final* analytical story rather than documenting every abandoned model or exploratory detour
+### What I would like to see
 
-**Instructions:** [**Click here for the complete (and exhaustive) set of instructions.**](https://jpkelley.github.io/ZOO5500/chapters/final_report_overview.html)
+Regardless of the format of your report, I would like to see evidence that you are:
 
-### “Good” looks like
+- Asking clearly articulated research questions and defining your estimands.
+- Thinking critically about your data, what they represent, and what they can and cannot tell you.
+- Considering the causal dependencies in your system and the assumptions underlying your analytical decisions (DAG, DAG, and more DAG!).
+- Making analytical decisions that are motivated by your research questions.
+- Recognizing unresolved issues and identifying productive next steps in your research.
 
--   The scientific question, estimand, DAG, identification strategy, estimator, estimate, and inference form one coherent chain
--   Causal claims are proportional to the assumptions and evidence supporting them
--   Uncertainty and important limitations are visible
--   A skeptical reader can understand both what you learned and why you believe the analysis supports it
+Recognizing why your previous analytical approach may have been problematic, even if you have not yet identified a satisfactory alternative, represents meaningful progress! 
 
-### Important note about grades on the Final Report. 
+### What I do not want to see
 
-Because the component parts of the Final Report have been graded throughout the term, I will not be re-reading all Final Report Submissions. There is simply not enough time to give a full review of all submissions. That said, I will be skimming each submission and spot-checking specific points about which I made notes during the course of the term. 
+I do not want to see a reversion to analytical practices that however cleverly circumvent the issues we have spent much of this semester working through (e.g., using AIC-based multimodel selection to identify adjustment sets, reverting to conventional *t*-tests or ANOVAs without considering whether they address your estimand, or ignoring important causal dependencies in your study system).
 
+
+### Submission and Evaluation
+
+There is no prescribed length or structure of your Final Report. Include existing figures, DAGs, code, or model output where useful. There is no need to produce a polished report. 
+
+I will review each submission but will not provide extensive written comments. My evaluation will focus on the clarity of your thinking and your application of the concepts we have worked on this semester. My evaluation will not be based on the completeness of your analysis.
+
+**Please use the remaining time this week to document your progress rather than rush through additional analyses!**
 
 :::
 

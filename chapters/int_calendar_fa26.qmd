@@ -4,7 +4,10 @@ Use the calendar table below to see what’s coming each week. Click a week in t
 
 ::: callout-note
 All Milestone Assignments are due by end of day on Friday.
+
+**End-of-semester update:** I have eliminated all Milestone Assignments between the Data Readiness Note and the Final Report. The only remaining assignment is the Final Report, due Friday, 11-Dec. Please review the revised Final Report guidelines. I would like you to document the progress you have made rather than rush through additional analyses before the end of the semester.
 :::
+
 ::: {.course-info tbl-colwidths="[15, 31, 20, 20, 14]"}
 | **Week / Date** | **Topic** | **Monday (M)** | **Wednesday (W)** | **Milestone Assignment** |
 |-----------:|------------|------------|------------|------------|
@@ -16,20 +19,22 @@ All Milestone Assignments are due by end of day on Friday.
 | [**Week 6**<br>(05-Oct)](#week-6) | Hierarchical data & GLMMs | Random effects; dependence; GLMMs | GLMMs; diagnostics | — |
 | [**Week 7**<br>(12-Oct)](#week-7) | Nonlinearity | **NO CLASS** (mid-semester break) | GAMs/GAMMs; assess nonlinearity | Data Readiness Note |
 | [**Week 8**<br>(19-Oct)](#week-8) | SCM → statistical model bridge, synthesis & critique | SCM/SEM; identification → statistical model | Published-analysis critique; project workshop | — |
-| [**Week 9**<br>(26-Oct)](#week-9) | Causal-effect estimation: prediction, intervention & g-computation | Total effects; prediction; g-computation | Causal + Estimation Plan workshop | Causal + Estimation Plan |
-| [**Week 10**<br>(02-Nov)](#week-10) | Analysis implementation, diagnostics & mechanistic effects | Implement/diagnose plan; mediation where relevant | Analysis clinic | Working Analysis Checkpoint |
-| [**Week 11**<br>(09-Nov)](#week-11) | Inference from estimates | Open analysis | Estimate → uncertainty → inference | Estimate + Inference Checkpoint |
-| [**Week 12**<br>(16-Nov)](#week-12) | Analysis, interpretation & peer audit | Open analysis/writing | Open peer review | Interpretation / Peer-Audit Memo |
+| [**Week 9**<br>(26-Oct)](#week-9) | Causal-effect estimation: prediction, intervention & g-computation | Total effects; prediction; g-computation | Project workshop | — |
+| [**Week 10**<br>(02-Nov)](#week-10) | Analysis implementation, diagnostics & mechanistic effects | Model implementation and diagnostics; mediation where relevant | Analysis clinic | — |
+| [**Week 11**<br>(09-Nov)](#week-11) | Inference from estimates | Open analysis | Estimate → uncertainty → inference | — |
+| [**Week 12**<br>(16-Nov)](#week-12) | Analysis, interpretation & peer audit | Open analysis/writing | Open peer review | — |
 | [**Week 13**<br>(23-Nov)](#week-13) | Thanksgiving break | **NO CLASS** | **NO CLASS** | — |
-| [**Week 14**<br>(30-Nov)](#week-14) | Project consultation & integrated analysis | Project meetings / independent work | Analysis + writing clinic | Integrated Analysis Draft |
-| [**Week 15**<br>(07-Dec)](#week-15) | Peer review, synthesis & revision | Peer review + revision | Course synthesis; final project work | Final Report |
+| [**Week 14**<br>(30-Nov)](#week-14) | Project consultation & independent work | Project meetings / independent work | Analysis + writing clinic | — |
+| [**Week 15**<br>(07-Dec)](#week-15) | Course synthesis & research progress | Project discussions | Course synthesis; final project work | **Final Report** |
 :::
+
 ## Calendar edit history
 
 - Revised for Fall 2026.
 - Based on preparation of Fall 2026 cohort, reorganized the course around an estimand-aware SCM workflow: scientific question → hypothesis/prediction → DAG → identification → estimator → estimate → inference.
 - Consolidated graded work into integrated Milestone Assignments.
 - Positioned SCM synthesis and causal-analysis planning after students have developed practical experience with measurement, GLMs, GLMMs, and nonlinearity. Was originally overly ambitious in terms of timing.
+- **07-Dec-2026:** Eliminated all Milestone Assignments between the Data Readiness Note and the Final Report. Revised Final Report expectations to accommodate differences in students' research progress and analytical needs.
 
 ## Weekly Information
 
@@ -39,7 +44,7 @@ Click to expand each week for readings, class activities, and milestone expectat
 ### **Week 1 (31-Aug)**
 
 **Topic:** Scientific questions, estimands & why SCM  
-**Milestone assignment:** —
+**Milestone assignment:** N/A
 
 ### Before class {.unnumbered}
 
@@ -71,7 +76,7 @@ Click to expand each week for readings, class activities, and milestone expectat
 ### **Week 2 (07-Sep)**
 
 **Topic:** DAG grammar, causal roles & project data orientation  
-**Milestone assignment:** **Scientific Question + Estimand Note — due 11-Sep**
+**Milestone assignment:** **Scientific Question + Estimand Note (due 11-Sep)**
 
 ### Before class {.unnumbered}
 
@@ -79,7 +84,7 @@ Click to expand each week for readings, class activities, and milestone expectat
 
 ### Monday {.unnumbered}
 
-- **NO CLASS — Labor Day**
+- **NO CLASS (Labor Day)**
 
 ### Wednesday {.unnumbered}
 
@@ -228,7 +233,7 @@ Click to expand each week for readings, class activities, and milestone expectat
 ### **Week 7 (12-Oct)**
 
 **Topic:** Nonlinearity  
-**Milestone assignment:** **Data Readiness Note — due 16-Oct**
+**Milestone assignment:** **Data Readiness Note (due 16-Oct)**
 
 ### Before class {.unnumbered}
 
@@ -236,7 +241,7 @@ Click to expand each week for readings, class activities, and milestone expectat
 
 ### Monday {.unnumbered}
 
-- **NO CLASS — mid-semester break**
+- **NO CLASS (mid-semester break)**
 
 ### Wednesday {.unnumbered}
 
@@ -284,14 +289,14 @@ Click to expand each week for readings, class activities, and milestone expectat
 
 ### After class {.unnumbered}
 
-- Continue developing the combined Causal + Estimation Plan; no milestone submission this week.
+- Continue working on the causal and statistical components of your research project, as appropriate.
 :::
 
 ::: {#week-9 .callout-tip .unnumbered icon="false" collapse="true"}
 ### **Week 9 (26-Oct)**
 
 **Topic:** Causal-effect estimation: prediction, intervention & g-computation  
-**Milestone assignment:** **Causal + Estimation Plan — due 30-Oct**
+**Milestone assignment:** N/A
 
 ### Before class {.unnumbered}
 
@@ -306,23 +311,19 @@ Click to expand each week for readings, class activities, and milestone expectat
 
 ### Wednesday {.unnumbered}
 
-- In-class Causal + Estimation Plan workshop
+- In-class project workshop
 - Project consultations: identification, model specification, prediction/g-computation, and coding
 
 ### Reading {.unnumbered}
 
 - SCM: Total Effects
-
-### After class {.unnumbered}
-
-- **Submit:** Causal + Estimation Plan
 :::
 
 ::: {#week-10 .callout-tip .unnumbered icon="false" collapse="true"}
 ### **Week 10 (02-Nov)**
 
 **Topic:** Analysis implementation, diagnostics & mechanistic effects  
-**Milestone assignment:** **Working Analysis Checkpoint — due 06-Nov**
+**Milestone assignment:** N/A
 
 ### Before class {.unnumbered}
 
@@ -331,7 +332,7 @@ Click to expand each week for readings, class activities, and milestone expectat
 
 ### Monday {.unnumbered}
 
-- Implement and diagnose the Week 9 analysis plan
+- Model implementation and diagnostics
 - Direct and indirect effects / mediation where relevant
 - Assess whether a mechanistic estimand is appropriate for your project
 
@@ -343,18 +344,13 @@ Click to expand each week for readings, class activities, and milestone expectat
 ### Reading {.unnumbered}
 
 - SCM: Direct/Indirect Effects
-
-### After class {.unnumbered}
-
-- **Submit:** Working Analysis Checkpoint
-- Continue analysis; pursue mechanistic effects only where scientifically justified.
 :::
 
 ::: {#week-11 .callout-tip .unnumbered icon="false" collapse="true"}
 ### **Week 11 (09-Nov)**
 
 **Topic:** Inference from estimates  
-**Milestone assignment:** **Estimate + Inference Checkpoint — due 13-Nov**
+**Milestone assignment:** N/A
 
 ### Before class {.unnumbered}
 
@@ -372,21 +368,17 @@ Click to expand each week for readings, class activities, and milestone expectat
 ### Reading {.unnumbered}
 
 - Interpreting Evidence Without Overclaiming
-
-### After class {.unnumbered}
-
-- **Submit:** Estimate + Inference Checkpoint
 :::
 
 ::: {#week-12 .callout-tip .unnumbered icon="false" collapse="true"}
 ### **Week 12 (16-Nov)**
 
 **Topic:** Analysis, interpretation & peer audit  
-**Milestone assignment:** **Interpretation / Peer-Audit Memo — due 20-Nov**
+**Milestone assignment:** N/A
 
 ### Before class {.unnumbered}
 
-- Bring current analyses, figures, and interpretation to class.
+- Bring current analyses, figures, and interpretation to class, as appropriate.
 
 ### Monday {.unnumbered}
 
@@ -401,10 +393,6 @@ Click to expand each week for readings, class activities, and milestone expectat
 ### Reading {.unnumbered}
 
 - None.
-
-### After class {.unnumbered}
-
-- **Submit:** Interpretation / Peer-Audit Memo
 :::
 
 ::: {#week-13 .callout-tip .unnumbered icon="false" collapse="true"}
@@ -423,13 +411,8 @@ Click to expand each week for readings, class activities, and milestone expectat
 ::: {#week-14 .callout-tip .unnumbered icon="false" collapse="true"}
 ### **Week 14 (30-Nov)**
 
-**Topic:** Project consultation & integrated analysis  
-**Milestone assignment:** **Integrated Analysis Draft (due 04-Dec)**
-
-### Before class {.unnumbered}
-
-- Review the Final Report overview and rubric.
-- Bring your current integrated analysis and key figures/tables.
+**Topic:** Project consultation & independent work  
+**Milestone assignment:** N/A
 
 ### Monday {.unnumbered}
 
@@ -438,30 +421,27 @@ Click to expand each week for readings, class activities, and milestone expectat
 ### Wednesday {.unnumbered}
 
 - Analysis + writing clinic
-- Draft, figures/tables, and consultations
+- Individual project consultations
 
 ### Reading {.unnumbered}
 
-- Final Report overview / rubric
-
-### After class {.unnumbered}
-
-- **Submit:** Integrated Analysis Draft
+- None.
 :::
 
 ::: {#week-15 .callout-tip .unnumbered icon="false" collapse="true"}
 ### **Week 15 (07-Dec)**
 
-**Topic:** Peer review, synthesis & revision  
+**Topic:** Course synthesis & research progress  
 **Milestone assignment:** **Final Report (due 11-Dec)**
 
 ### Before class {.unnumbered}
 
-- Prepare your integrated draft and specific revision questions.
+- Review the revised Final Report guidelines.
+- Consider any outstanding questions about your research or analytical approach that you would like to discuss.
 
 ### Monday {.unnumbered}
 
-- Peer review and revision
+- Project discussions and individual consultations
 
 ### Wednesday {.unnumbered}
 
@@ -470,9 +450,51 @@ Click to expand each week for readings, class activities, and milestone expectat
 
 ### Reading {.unnumbered}
 
-- None
+- None.
 
 ### After class {.unnumbered}
 
 - **Submit:** Final Report (and then you are done!)
+
+### Final Report Assignment {.unnumbered}
+
+The purpose of this assignment is to document the progress you have made in thinking about and working with your own research questions and data over the course of this semester. Given that each of you is at a different stage in your research, I am intentionally leaving the format and content of this report relatively flexible.
+
+::: callout-important
+**I would like you to write up what you have now.** I do not expect you to complete an analysis, resolve outstanding analytical problems, or make substantial additional progress on your research before the end of the semester. This assignment should not be a source of additional stress during the last few days of the term.
+:::
+
+Depending on where you are in your research, your report might include:
+
+- A completed or preliminary analysis of your data.
+- A description of problems you encountered, what you learned from them, and how you have revised (or intend to revise) your analytical approach.
+- A revised conceptual or causal model of your system.
+- A plan for transitioning from your previous analytical approach to one that incorporates the concepts we have worked on this semester.
+- Some combination of the above.
+
+#### What I would like to see {.unnumbered}
+
+Regardless of the format of your report, I would like to see evidence that you are:
+
+- Asking clearly articulated research questions and defining your estimands.
+- Thinking critically about your data, what they represent, and what they can and cannot tell you.
+- Considering the causal dependencies in your system and the assumptions underlying your analytical decisions.
+- Making analytical decisions that are motivated by your research questions.
+- Recognizing unresolved issues and identifying productive next steps in your research.
+
+#### What I do not want to see {.unnumbered}
+
+I do not want to see a reversion to analytical practices that circumvent the issues we have spent much of this semester working through (e.g., using AIC-based multimodel selection to identify adjustment sets, reverting to conventional *t*-tests or ANOVAs without considering whether they address your estimand, or ignoring important causal dependencies in your system).
+
+Recognizing why your previous analytical approach may have been problematic, even if you have not yet identified a satisfactory alternative, represents meaningful progress.
+
+#### Submission and Evaluation {.unnumbered}
+
+I have eliminated all assignments between the Data Readiness Note and this Final Report. You are not expected to incorporate their originally intended components into this report.
+
+There is no prescribed length or structure. Include existing figures, DAGs, code, or model output where useful. There is no need to produce a polished report.
+
+I will review each submission but will not provide extensive written comments. My evaluation will focus on the clarity of your thinking and your application of the concepts we have worked on this semester, not on the completeness of your analysis.
+
+**Please use the remaining time to document your progress rather than rush through additional analyses.**
 :::
